@@ -2,6 +2,14 @@
 
 All dates are 2026. Versions before 0.14.4 were private test builds.
 
+## 0.16.8-tablet · 1 December
+
+**Defib 1.1.0: reason switches**
+- Four switches on the Defib bar show or leave out patients by why they're in hospital: Hospitalised, Fights, Crime & OC, Self-inflicted. Each shows how many are on the page.
+- Switch a reason off and those patients are taken out of the list.
+- Best Revive and Best Client only pick from the reasons you've left on.
+- Your choice is remembered.
+
 ## 0.16.7-tablet · 26 November
 
 **Combat Desk removed**

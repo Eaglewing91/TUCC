@@ -2,7 +2,7 @@
 
 One userscript for Torn that bundles Eaglewing's Torn tools (20 modules, including WinterValor's TORN Auction Price Checker, with his permission) behind one key screen, one dark theme (in five accent colours: Red, Blue, Purple, Teal and Graphite) and one shared Torn API engine.
 
-Version **0.16.7-tablet** · by **Eaglewing [571041]** · licence **GPL-3.0-or-later** · for Tampermonkey and Torn PDA (PDA support is new; 0.14.5 fixes a fault that stopped TUCC loading in PDA at all).
+Version **0.16.8-tablet** · by **Eaglewing [571041]** · licence **GPL-3.0-or-later** · for Tampermonkey and Torn PDA (PDA support is new; 0.14.5 fixes a fault that stopped TUCC loading in PDA at all).
 
 **[Install TUCC](https://raw.githubusercontent.com/Eaglewing91/TUCC/main/TUCC.user.js)** · [Changelog](CHANGELOG.md) · [Terms of Service](TOS.md) · [Compliance record](COMPLIANCE.md) · [Credits](CREDITS.md)
 
@@ -87,7 +87,7 @@ These never call the Torn API and need no key. They work only with the page you 
 | **Company Manager** | 1.0.0 | your company page | Limited (director for full detail) | Company page: employee effectiveness, inactivity and addiction flags, working stats, wages, and company funds, popularity and trains. |
 | **Market Watcher** | 1.0.0 | every page | Public | Watch items and stocks against your target prices and get an alert when they hit. Items are checked every 30 minutes, since Torn updates item market data about once an hour. Read-only: buying and selling stay manual. |
 | **Big Al's Watch** | 1.0.0 | every page | Public | Alerts you when the cameras and guards at Big Al's Gun Shop are all down, the window for shoplifting Special Ammo. TUCC version of swervelord's Big Al's Special Ammo Alert. |
-| **Defib: Hospital Revive HUD** | 1.0.0 | the hospital | Limited (faction API access for faction mates' exact chances, the fit and faction alerts) | Hospital page, in the style of Lockpick: your revive chance on every patient, energy and revives left, one-press Best Revive / Best Client (one press = one click on that row's own Revive link; you confirm), a chance floor, client alerts, billing from Torn's revive records, and a formula that tunes itself to the chances Torn recorded. |
+| **Defib: Hospital Revive HUD** | 1.1.0 | the hospital | Limited (faction API access for faction mates' exact chances, the fit and faction alerts) | Hospital page, in the style of Lockpick: your revive chance on every patient, energy and revives left, one-press Best Revive / Best Client (one press = one click on that row's own Revive link; you confirm), a chance floor, client alerts, billing from Torn's revive records, and a formula that tunes itself to the chances Torn recorded. |
 
 ### Full Access key (1)
 

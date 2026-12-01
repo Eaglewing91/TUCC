@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TUCC Defib
 // @namespace    eaglewing.torn.tucc.defib
-// @version      1.0.0
+// @version      1.1.0
 // @description  Hospital HUD for revivers, in the style of Lockpick: your revive chance on every patient, energy and revives left, one-press Best Revive / Best Client, a chance floor, client alerts, billing and a formula that tunes itself to Torn's own numbers. API only.
 // @author       Eaglewing [571041]
 // @match        https://www.torn.com/*
@@ -30,7 +30,8 @@
  *   the page you are viewing, which opens Torn's own confirm box. You press Yes yourself.
  * - The chance floor and the early-discharge switch can only stop your own click (before Torn sees it);
  *   they never create one.
- * - Reads the hospital page you are viewing and Torn's confirm box (for Torn's shown chance).
+ * - Reads the hospital page you are viewing (including each patient's reason, for the reason switches) and Torn's
+ *   confirm box (for Torn's shown chance). The reason switches only show or leave out rows; they make no request.
  * - Stores your settings, logs and client list locally. Nothing is sent anywhere else.
  */
 
@@ -42,6 +43,7 @@ const DEF = {
   floor: 0, guard: true, skipED: false,
   greenAt: 80, redBelow: 50, dimBelow: 0,
   sort: 'chance', dimNoRevive: true, status: 'any', hide: false,
+  rHosp: true, rFight: true, rCrime: true, rSelf: true,
   bestButton: true, clientButton: true, lookups: true,
   badge: 'everywhere', energyCost: 0, learning: true, collapsed: false,
   mates: true, alerts: true, alertMates: false, alertRule: 'any', alertMin: 0, alertSkipED: true,
@@ -348,8 +350,28 @@ function parseRow(li) {
   let status = /^icon1_|online/i.test(lab) ? 'online' : /^icon62_|idle/i.test(lab) ? 'idle' : /^icon2_|offline/i.test(lab) ? 'offline' : '';
   const m = members.get(id);
   if (m && m.last) status = String(m.last).toLowerCase();
-  return { li, id, name, level, minutes, rev, can, status, ed: m ? m.ed : null };
+  const why = reasonOf(li);
+  return { li, id, name, level, minutes, rev, can, status, ed: m ? m.ed : null, kind: why.kind, why: why.text };
 }
+// Why each patient is in hospital, read from Torn's own "reason" text on the row you are viewing.
+//   hosp  = put there on purpose ("Hospitalized by ...")      fight = any other fight result (attacked, mugged, lost)
+//   self  = overdoses, blood bag reactions and the like       crime = everything else: failed crimes, OCs and other mishaps
+// A row with no reason text is never left out.
+const REASONS = [['hosp', 'rHosp', 'Hospitalised'], ['fight', 'rFight', 'Fights'], ['crime', 'rCrime', 'Crime & OC'], ['self', 'rSelf', 'Self-inflicted']];
+function reasonOf(li) {
+  const el = li.querySelector('.reason');
+  if (!el) return { kind: '', text: '' };
+  let text = '';
+  for (const n of el.childNodes) if (!(n.nodeType === 1 && n.classList.contains('df-meter'))) text += n.textContent || '';
+  text = text.replace(/\s+/g, ' ').trim();
+  if (!text) return { kind: '', text };
+  const byPlayer = !!el.querySelector('a[href*="profiles.php"]') || /\b(by|to) someone\b/i.test(text);
+  const kind = /^hospitali[sz]ed\b/i.test(text) ? 'hosp'
+    : /overdos|transfusion|hemolytic|radiation|roulette/i.test(text) ? 'self'
+      : byPlayer || /^(attacked|mugged|beaten|defeated|lost to)\b/i.test(text) ? 'fight' : 'crime';
+  return { kind, text };
+}
+const passReason = (r) => !r.kind || S[(REASONS.find((x) => x[0] === r.kind) || [])[1]] !== false;
 const band = (p) => (p >= S.greenAt ? 'good' : p < S.redBelow ? 'bad' : 'mid');
 const passStatus = (r) => S.status === 'any' || (S.status === 'online' ? r.status === 'online' : r.status === 'online' || r.status === 'idle');
 const isClient = (id) => WATCH.players.some((p) => p.id === id) || (S.mates && members.has(id));
@@ -390,11 +412,11 @@ function renderRows() {
       + (isClient(r.id) ? `\n${WATCH.players.some((p) => p.id === r.id) ? 'Client' : 'Faction mate'}` : '');
     const dim = (S.dimNoRevive && !r.can) || (S.dimBelow > 0 && e.p < S.dimBelow) || !passStatus(r);
     li.classList.toggle('df-dim', dim && !S.hide);
-    li.classList.toggle('df-hide', dim && S.hide);
+    li.classList.toggle('df-hide', (dim && S.hide) || !passReason(r));     // a reason you switched off is taken out of the list
     li.classList.toggle('df-client', isClient(r.id));
     const order = S.sort === 'chance' ? String(Math.round(1000 - score(r) * 10)) : S.sort === 'time' ? String(r.minutes) : '';
     if (li.style.order !== order) li.style.order = order;
-    const eligible = r.can && passStatus(r) && !(S.skipED && r.ed) && !(S.floor > 0 && e.exact && e.p < S.floor);
+    const eligible = r.can && passStatus(r) && passReason(r) && !(S.skipED && r.ed) && !(S.floor > 0 && e.exact && e.p < S.floor);
     if (eligible && (!bestRow || score(r) > score(bestRow))) bestRow = r;
     if (eligible && isClient(r.id) && (!clientRow || score(r) > score(clientRow))) clientRow = r;
   }
@@ -450,6 +472,7 @@ function buildHud() {
         <button type="button" class="df-ib" data-act="collapse" title="Compact view" aria-label="Compact view">${ICON.minus}</button>
       </div>
     </div>
+    <div class="df-reasons" role="group" aria-label="Show patients by reason">${REASONS.map(([kind, key, label]) => `<label class="df-chip"><input type="checkbox" data-q="${key}"><span>${label}<b data-k="n-${kind}"></b></span></label>`).join('')}</div>
     <div class="df-mini">
       <span class="df-brand">${ICON.pulse}</span>
       <span class="df-mini-text" data-k="mini">–</span>
@@ -534,7 +557,8 @@ function renderHud() {
   setText(q('per'), `${energyCost()}e`);
   setText(q('mini'), en ? `${en.left} revive${en.left === 1 ? '' : 's'} left · skill ${C.skill != null ? Math.round(C.skill) : '?'} · ${en.cur >= en.cost ? 'ready' : 'next in ' + fmt.dur(en.wait)}` : 'Energy unknown');
   setText(q('floor'), S.floor > 0 ? ` · ${S.floor}%` : ' · not set');
-  hud.querySelectorAll('input[data-q]').forEach((i) => { i.checked = !!S[i.dataset.q]; });
+  hud.querySelectorAll('input[data-q]').forEach((i) => { i.checked = /^r[A-Z]/.test(i.dataset.q) ? S[i.dataset.q] !== false : !!S[i.dataset.q]; });
+  for (const [kind] of REASONS) setText(q('n-' + kind), ' ' + rows.filter((r) => r.kind === kind).length);
 
   const al = q('alert');
   const msg = C.err || (C.noFac && !C.err ? "No faction API access: faction mates' chances are estimates." : '');
@@ -799,6 +823,13 @@ GM_addStyle(`
 .df-go.df-go-none,.df-go-mini.df-go-none{background:#7a2e2e!important;border-color:#4d1a1a!important;color:#ffe3e3!important}
 .df-go.df-go-ok,.df-go-mini.df-go-ok{background:#15803d!important;border-color:#166534!important;color:#fff!important}
 .df-switches{display:grid;gap:5px}
+.df-reasons{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;border-top:1px solid var(--df-line)}
+.df-collapsed .df-reasons{display:none}
+.df-chip{cursor:pointer;user-select:none}.df-chip input{position:absolute;opacity:0;pointer-events:none}
+.df-chip span{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border:1px dashed var(--df-line);border-radius:999px;color:var(--df-dim);font-size:11px;font-weight:600;text-decoration:line-through}
+.df-chip b{font-weight:700;opacity:.8}
+.df-chip input:checked+span{border-style:solid;border-color:var(--df-good);color:var(--df-text);text-decoration:none}
+.df-chip input:focus-visible+span{outline:2px solid var(--df-acc);outline-offset:2px}
 .df-sw{display:inline-flex;align-items:center;gap:8px;cursor:pointer;color:var(--df-dim);font-size:11px;user-select:none}
 .df-sw input{position:absolute;opacity:0;pointer-events:none}
 .df-sw i{position:relative;flex:0 0 auto;width:30px;height:17px;border-radius:999px;background:var(--df-line);transition:background .2s}

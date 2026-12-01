@@ -10,5 +10,5 @@
 To rebuild:
 
 ```
-python3 build/build.py 0.16.7-tablet TUCC.user.js
+python3 build/build.py 0.16.8-tablet TUCC.user.js
 ```
