@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TUCC Defib
 // @namespace    eaglewing.torn.tucc.defib
-// @version      1.1.0
+// @version      1.2.0
 // @description  Hospital HUD for revivers, in the style of Lockpick: your revive chance on every patient, energy and revives left, one-press Best Revive / Best Client, a chance floor, client alerts, billing and a formula that tunes itself to Torn's own numbers. API only.
 // @author       Eaglewing [571041]
 // @match        https://www.torn.com/*
@@ -32,6 +32,8 @@
  *   they never create one.
  * - Reads the hospital page you are viewing (including each patient's reason, for the reason switches) and Torn's
  *   confirm box (for Torn's shown chance). The reason switches only show or leave out rows; they make no request.
+ * - Faction pages (a faction's profile, or your own faction's member list): one call for that faction's
+ *   member list when you open it (kept 3 minutes), to mark who you can revive. Display only.
  * - Stores your settings, logs and client list locally. Nothing is sent anywhere else.
  */
 
@@ -78,6 +80,13 @@ const now = () => Date.now();
 const nowS = () => Date.now() / 1000;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const onHosp = () => location.pathname === '/hospitalview.php';
+// A faction's member list: someone's faction profile (step=profile&ID=…) or your own (step=your).
+const facPage = () => {
+  if (location.pathname !== '/factions.php') return null;
+  const q = new URLSearchParams(location.search), step = q.get('step');
+  if (step === 'profile') { const id = Number(q.get('ID') || q.get('id')); return id > 0 ? { id } : null; }
+  return step === 'your' ? { id: 0 } : null;
+};
 const pct = (p) => (p == null ? '–' : p >= 99.95 ? '100%' : p < 1 ? '<1%' : `${Math.round(p)}%`);
 const setText = (n, t) => { if (n && n.textContent !== t) n.textContent = t; };
 const profileUrl = (id) => `https://www.torn.com/profiles.php?XID=${Number(id)}`;
@@ -800,6 +809,9 @@ w.onopen = () => renderWin();
 
 /* ---------------------------------------------------------------- styles */
 GM_addStyle(`
+.df-rv{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;margin:0 0 0 5px;border-radius:50%;vertical-align:middle;font:700 11px/14px Arial,Helvetica,sans-serif;color:#fff;box-sizing:border-box}
+.df-rv.on{background:#16a34a}.df-rv.off{border:1px solid #6b7280;opacity:.55}
+#df-rvhead{margin:6px 0;padding:6px 10px;border-radius:6px;background:#14351f;color:#4ade80;font:700 12px/16px Arial,Helvetica,sans-serif;display:inline-block}
 .df-ui{--df-bg:var(--tucc-bg,#14171b);--df-card:var(--tucc-s1,#1a1e23);--df-raise:var(--tucc-s3,#252a32);--df-line:var(--tucc-line,#2f353e);--df-text:var(--tucc-text,#e8ebee);--df-dim:var(--tucc-muted,#8d96a0);
   --df-good:var(--tucc-good,#34c99a);--df-mid:var(--tucc-warn,#f1b33c);--df-bad:var(--tucc-bad,#ef5f5f);--df-acc:var(--tucc-accent,#ef6b73);--df-fill:var(--tucc-accent-fill,#c8434d);--df-ink:var(--tucc-accent-ink,#fff);--df-num:var(--tucc-mono,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);
   font-family:var(--tucc-font,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif);color:var(--df-text);font-size:12px;line-height:1.4;box-sizing:border-box;text-align:left}
@@ -876,8 +888,46 @@ ul.user-info-list-wrap>li.df-flash{animation:dfFlash 1.2s ease-out}
 
 /* ---------------------------------------------------------------- loop */
 let observer = null, rafQ = false;
+/* ---------- faction pages: who can you revive? ---------- */
+// One API call per faction (kept 3 minutes): Torn's own "is_revivable", which says whether YOUR account
+// can revive that member right now (their revive setting and your relationship to them). Display only.
+const facRev = { key: '', at: 0, map: null, busy: false, err: '' };
+function loadFac(fp) {
+  const key = String(fp.id || 'mine');
+  if (facRev.busy || (facRev.key === key && Date.now() - facRev.at < 180000)) return;
+  facRev.busy = true;
+  tucc.api(fp.id ? `/v2/faction/${fp.id}/members` : '/v2/faction/members', { striptags: 'true' }, { ttl: 180 })
+    .then((j) => { const m = new Map(); for (const x of (j && j.members) || []) m.set(Number(x.id), { on: !!x.is_revivable, set: String(x.revive_setting || '') }); facRev.map = m; facRev.err = ''; })
+    .catch((e) => { facRev.map = null; facRev.err = e && e.code === 'nokey' ? 'nokey' : (e && e.message) || 'API error'; })
+    .then(() => { facRev.key = key; facRev.at = Date.now(); facRev.busy = false; renderFac(); });
+}
+function renderFac() {
+  const fp = facPage(); if (!fp) return;
+  if (facRev.key !== String(fp.id || 'mine') || Date.now() - facRev.at >= 180000) { loadFac(fp); if (!facRev.map || facRev.key !== String(fp.id || 'mine')) return; }
+  const m = facRev.map; if (!m) return;
+  // Member rows: the first link to each member's profile inside a list row of the member table.
+  const seen = new Set(); let on = 0, all = 0, list = null;
+  for (const a of document.querySelectorAll('a[href*="profiles.php?XID="]')) {
+    const id = Number((/XID=(\d+)/.exec(a.getAttribute('href')) || [])[1]);
+    const v = m.get(id); if (!v || seen.has(id)) continue;
+    const row = a.closest('li, tr'); if (!row || row.closest('.tucc-win, #df-hud')) continue;
+    seen.add(id); all++; if (v.on) on++; list = list || row.parentElement;
+    let dot = row.querySelector('.df-rv');
+    const cls = 'df-rv ' + (v.on ? 'on' : 'off'), tip = v.on ? 'You can revive this player' : 'Revives off for you' + (v.set ? ' (' + v.set + ')' : '');
+    if (!dot) { dot = document.createElement('span'); a.after(dot); }
+    if (dot.className !== cls) dot.className = cls;
+    if (dot.title !== tip) { dot.title = tip; dot.setAttribute('aria-label', tip); dot.textContent = v.on ? '+' : ''; }
+  }
+  if (!list) return;
+  let head = document.getElementById('df-rvhead');
+  const txt = `${on} of ${all} accept your revives`;
+  if (!head) { head = document.createElement('div'); head.id = 'df-rvhead'; (list.closest('ul, table, [class*="members"]') || list).before(head); }
+  if (head.textContent !== txt) head.textContent = txt;
+}
+
 function render() {
   renderBadge();
+  if (facPage()) { renderFac(); if (observer) observer.takeRecords(); return; }
   if (!onHosp()) return;
   renderRows();
   renderHud();
@@ -889,7 +939,7 @@ function onMut() {
   requestAnimationFrame(() => { rafQ = false; checkPending(); render(); });
 }
 document.addEventListener('click', onDocClick, true);
-if (onHosp()) {
+if (onHosp() || facPage()) {
   const root = document.querySelector('#mainContainer') || document.querySelector('.content-wrapper') || document.body;
   observer = new MutationObserver(onMut);
   observer.observe(root, { childList: true, subtree: true, characterData: true });

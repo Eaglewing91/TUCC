@@ -60,7 +60,7 @@ MODULES = [
   dict(id='bigals', where='every page',  launch=dict(menu="Open Big Al's Watch", icon='✦', hint='Special Ammo alert'), file='TUCC-Big-Als-Watch.user.js', name="Big Al's Watch", short="Big Al's", runAt='idle', native=True,
        desc="Alerts you when the cameras and guards at Big Al's Gun Shop are all down, the window for shoplifting Special Ammo. TUCC version of swervelord's Big Al's Special Ammo Alert.",
        keyStore='api_key', keyLevel='Public'),
-  dict(id='defib', where='the hospital', home='/hospitalview.php',  launch=dict(menu='Open Defib', icon='✚', hint='Revive chances and clients'), file='TUCC-Defib.user.js', name='Defib: Hospital Revive HUD', short='Defib', runAt='idle', native=True,
+  dict(id='defib', where='the hospital and faction pages', home='/hospitalview.php',  launch=dict(menu='Open Defib', icon='✚', hint='Revive chances and clients'), file='TUCC-Defib.user.js', name='Defib: Hospital Revive HUD', short='Defib', runAt='idle', native=True,
        desc='Hospital page, in the style of Lockpick: your revive chance on every patient, energy and revives left, one-press Best Revive / Best Client (one press = one click on that row\'s own Revive link; you confirm), a chance floor, client alerts, billing from Torn\'s revive records, and a formula that tunes itself to the chances Torn recorded.',
        keyStore='api_key', keyLevel='Limited (faction API access for faction mates\' exact chances, the fit and faction alerts)'),
 ]

@@ -2,6 +2,13 @@
 
 All dates are 2026. Versions before 0.14.4 were private test builds.
 
+## 0.16.9-tablet · 4 December
+
+**Defib 1.2.0: who can you revive?**
+- On any faction's page, and your own faction's member list, each member gets a marker: green if you can revive them, faded if they have revives off for you. Hover for their revive setting.
+- A count above the list: "18 of 42 accept your revives".
+- One Torn API call per faction, kept for 3 minutes. Display only.
+
 ## 0.16.8-tablet · 1 December
 
 **Defib 1.1.0: reason switches**
