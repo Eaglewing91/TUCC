@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Spectrum
 // @namespace    https://github.com/Eaglewing91
-// @version      1.7.1
+// @version      1.7.2
 // @description  Sensory-friendly colour layers for Torn, built with autism, ADHD and visual needs in mind — calm / low-stimulation themes, coloured reading overlays, colour-blind assist, reading ruler, reduced motion, paused animated images and readable text. Visual only, no API key. Its only request is the readable font, once, from TUCC's own GitHub. Read aloud uses your device's built-in voices.
 // @author       Eaglewing [571041]
 // @license      MIT
@@ -159,6 +159,7 @@
     textSpacing: false,
     readAloud: false,
     readRate: 100,
+    readVolume: 100,
     readVoice: '',
     underlineLinks: false,
     strongFocus: false,
@@ -385,7 +386,7 @@
     const next = () => {
       if (!speaking) return; if (k >= chunks.length) { stopReading(); return; }
       const c = chunks[k++], u = new SpeechSynthesisUtterance(c.t);
-      if (v) { try { u.voice = v; u.lang = v.lang; } catch (e) { /* voice gone: default voice */ } } u.rate = Math.max(0.5, Math.min(2, s.readRate / 100));
+      if (v) { try { u.voice = v; u.lang = v.lang; } catch (e) { /* voice gone: default voice */ } } u.rate = Math.max(0.5, Math.min(2, s.readRate / 100)); u.volume = Math.max(0, Math.min(1, s.readVolume / 100));
       u.onboundary = (e) => { if (e.name === 'word' || e.name === undefined) lightWord(c.at + e.charIndex, e.charLength); };
       u.onend = next; u.onerror = () => stopReading();
       speechSynthesis.speak(u);
@@ -639,7 +640,7 @@
           </div>
           ${tog('readableFont', 'Readable font', 'Atkinson Hyperlegible, designed for easy reading')}
           ${tog('textSpacing', 'Extra text spacing', 'Wider letter and word spacing')}
-          ${TTS ? tog('readAloud', 'Read aloud', 'Select text, then press the speaker') + `<div class="tcl-sub" data-read-opts>${range('readRate', 'Speed', 50, 150, 5, '%')}<label class="tcl-row"><span>Voice</span><select data-key="readVoice"><option value="">Default</option></select></label></div>` : ''}
+          ${TTS ? tog('readAloud', 'Read aloud', 'Select text, then press the speaker') + `<div class="tcl-sub" data-read-opts>${range('readRate', 'Speed', 50, 150, 5, '%')}${range('readVolume', 'Volume', 10, 100, 5, '%')}<label class="tcl-row"><span>Voice</span><select data-key="readVoice"><option value="">Default</option></select></label></div>` : ''}
           ${tog('underlineLinks', 'Underline links', 'So links don’t rely on colour alone')}
           ${tog('strongFocus', 'Strong focus outline', 'Bright outline for keyboard navigation')}
           ${tog('pauseGifs', 'Pause animated images', 'Freezes animated profile pictures, signatures and honor bars. Tap one to play it.')}

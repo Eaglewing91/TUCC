@@ -2,6 +2,11 @@
 
 All dates are 2026. Versions before 0.14.4 were private test builds.
 
+## 0.16.17-tablet · 4 December
+
+**Torn Spectrum 1.7.2**
+- Read aloud has a Volume setting (10% to 100%), next to Speed and Voice.
+
 ## 0.16.16-tablet · 4 December
 
 **Torn Spectrum 1.7.1**

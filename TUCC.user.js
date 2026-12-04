@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Ultimate Command Centre [TUCC]
 // @namespace    eaglewing.torn.tucc
-// @version      0.16.16-tablet
+// @version      0.16.17-tablet
 // @description  One install for Eaglewing's Torn tools: Travel 2.Dough, Torn Pulse, Attack Hybrid Ultimate, RW Energy Guard, OC Command Centre, Recruiting Mastered, OpenMarket (Enhanced), Torn Spectrum, Medal Detector, Lockpick, Cash Desk, Item Pins, Ranked Notes, plus War Room, Crimes Analyst, Company Manager, Market Watcher, Big Al's Watch and Defib. One API engine (shared budget, shared responses, pause on API errors, key in a header), one alerts centre and one TUCC page, opened from its own row in Torn's Areas list. Each module can be switched off.
 // @author       Eaglewing [571041]
 // @match        https://www.torn.com/*
@@ -108,7 +108,7 @@
 const TUCC = (() => {
   'use strict';
   const T_START = performance.now();                          // ms from the page starting to load until Tampermonkey ran TUCC
-  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || "0.16.16-tablet";
+  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || "0.16.17-tablet";
   const CORE = 'tucc_core:';
   const modules = [];
   const state = {}; // id -> { status, error, menus: [] }
@@ -1581,8 +1581,8 @@ const TUCC = (() => {
   return { register, version: VERSION, alert: (a) => addAlert(CORE_MOD, a) };
 })();
 
-/* ===================== MODULE: Torn Spectrum v1.7.1 (original script; TUCC changes listed in the build notes) ===================== */
-TUCC.register({"id": "spectrum", "where": "every page", "launch": {"menu": "Open Torn Spectrum", "hide": ".tcl-fab", "icon": "Aa", "hint": "Colour layers and reading aids"}, "name": "Torn Spectrum", "short": "Spectrum", "runAt": "start", "desc": "Accessibility colour layers and reading aids for Torn (visual only, no requests).", "keyLevel": "None", "version": "1.7.1", "matches": ["https://www.torn.com/*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
+/* ===================== MODULE: Torn Spectrum v1.7.2 (original script; TUCC changes listed in the build notes) ===================== */
+TUCC.register({"id": "spectrum", "where": "every page", "launch": {"menu": "Open Torn Spectrum", "hide": ".tcl-fab", "icon": "Aa", "hint": "Colour layers and reading aids"}, "name": "Torn Spectrum", "short": "Spectrum", "runAt": "start", "desc": "Accessibility colour layers and reading aids for Torn (visual only, no requests).", "keyLevel": "None", "version": "1.7.2", "matches": ["https://www.torn.com/*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
 
 // Torn Spectrum — Copyright (c) 2026 Eaglewing [571041]. Released under the MIT License (see LICENSE).
 
@@ -1729,6 +1729,7 @@ TUCC.register({"id": "spectrum", "where": "every page", "launch": {"menu": "Open
     textSpacing: false,
     readAloud: false,
     readRate: 100,
+    readVolume: 100,
     readVoice: '',
     underlineLinks: false,
     strongFocus: false,
@@ -1955,7 +1956,7 @@ TUCC.register({"id": "spectrum", "where": "every page", "launch": {"menu": "Open
     const next = () => {
       if (!speaking) return; if (k >= chunks.length) { stopReading(); return; }
       const c = chunks[k++], u = new SpeechSynthesisUtterance(c.t);
-      if (v) { try { u.voice = v; u.lang = v.lang; } catch (e) { /* voice gone: default voice */ } } u.rate = Math.max(0.5, Math.min(2, s.readRate / 100));
+      if (v) { try { u.voice = v; u.lang = v.lang; } catch (e) { /* voice gone: default voice */ } } u.rate = Math.max(0.5, Math.min(2, s.readRate / 100)); u.volume = Math.max(0, Math.min(1, s.readVolume / 100));
       u.onboundary = (e) => { if (e.name === 'word' || e.name === undefined) lightWord(c.at + e.charIndex, e.charLength); };
       u.onend = next; u.onerror = () => stopReading();
       speechSynthesis.speak(u);
@@ -2209,7 +2210,7 @@ TUCC.register({"id": "spectrum", "where": "every page", "launch": {"menu": "Open
           </div>
           ${tog('readableFont', 'Readable font', 'Atkinson Hyperlegible, designed for easy reading')}
           ${tog('textSpacing', 'Extra text spacing', 'Wider letter and word spacing')}
-          ${TTS ? tog('readAloud', 'Read aloud', 'Select text, then press the speaker') + `<div class="tcl-sub" data-read-opts>${range('readRate', 'Speed', 50, 150, 5, '%')}<label class="tcl-row"><span>Voice</span><select data-key="readVoice"><option value="">Default</option></select></label></div>` : ''}
+          ${TTS ? tog('readAloud', 'Read aloud', 'Select text, then press the speaker') + `<div class="tcl-sub" data-read-opts>${range('readRate', 'Speed', 50, 150, 5, '%')}${range('readVolume', 'Volume', 10, 100, 5, '%')}<label class="tcl-row"><span>Voice</span><select data-key="readVoice"><option value="">Default</option></select></label></div>` : ''}
           ${tog('underlineLinks', 'Underline links', 'So links don\u2019t rely on colour alone')}
           ${tog('strongFocus', 'Strong focus outline', 'Bright outline for keyboard navigation')}
           ${tog('pauseGifs', 'Pause animated images', 'Freezes animated profile pictures, signatures and honor bars. Tap one to play it.')}
