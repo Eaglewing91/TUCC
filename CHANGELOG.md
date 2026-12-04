@@ -2,6 +2,12 @@
 
 All dates are 2026. Versions before 0.14.4 were private test builds.
 
+## 0.16.11-tablet · 4 December
+
+**Defib 1.2.2**
+- Faction page markers now follow each member's revive setting, so members with revives on show green even when they aren't in hospital. Green: Everyone (or Friends & faction in your own faction). Amber: friends & faction only. Faded: no one. "?": Torn didn't share the setting.
+- Member lists laid out in other ways are now found too.
+
 ## 0.16.10-tablet · 4 December
 
 **Defib 1.2.1**

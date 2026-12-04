@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TUCC Defib
 // @namespace    eaglewing.torn.tucc.defib
-// @version      1.2.1
+// @version      1.2.2
 // @description  Hospital HUD for revivers, in the style of Lockpick: your revive chance on every patient, energy and revives left, one-press Best Revive / Best Client, a chance floor, client alerts, billing and a formula that tunes itself to Torn's own numbers. API only.
 // @author       Eaglewing [571041]
 // @match        https://www.torn.com/*
@@ -810,7 +810,7 @@ w.onopen = () => renderWin();
 /* ---------------------------------------------------------------- styles */
 GM_addStyle(`
 .df-rv{display:inline-block;flex:none;position:static;float:none;text-align:center;width:14px;height:14px;margin:0 0 0 4px;border-radius:50%;vertical-align:middle;font:700 11px/14px Arial,Helvetica,sans-serif;color:#fff;box-sizing:border-box}
-.df-rv.on{background:#16a34a}.df-rv.off{border:1px solid #6b7280;opacity:.55}
+.df-rv.on{background:#16a34a}.df-rv.some{background:#b45309}.df-rv.off{border:1px solid #6b7280;opacity:.55}.df-rv.unk{border:1px dashed #6b7280;color:#9ca3af;opacity:.7}
 .df-ui{--df-bg:var(--tucc-bg,#14171b);--df-card:var(--tucc-s1,#1a1e23);--df-raise:var(--tucc-s3,#252a32);--df-line:var(--tucc-line,#2f353e);--df-text:var(--tucc-text,#e8ebee);--df-dim:var(--tucc-muted,#8d96a0);
   --df-good:var(--tucc-good,#34c99a);--df-mid:var(--tucc-warn,#f1b33c);--df-bad:var(--tucc-bad,#ef5f5f);--df-acc:var(--tucc-accent,#ef6b73);--df-fill:var(--tucc-accent-fill,#c8434d);--df-ink:var(--tucc-accent-ink,#fff);--df-num:var(--tucc-mono,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);
   font-family:var(--tucc-font,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif);color:var(--df-text);font-size:12px;line-height:1.4;box-sizing:border-box;text-align:left}
@@ -896,8 +896,18 @@ function loadFac(fp) {
   if (facRev.busy || (facRev.key === key && Date.now() - facRev.at < 180000)) return;
   facRev.busy = true;
   tucc.api(fp.id ? `/v2/faction/${fp.id}/members` : '/v2/faction/members', { striptags: 'true' }, { ttl: 180 })
-    .then((j) => { const m = new Map(); for (const x of (j && j.members) || []) m.set(Number(x.id), { on: !!x.is_revivable, set: String(x.revive_setting || '') }); facRev.map = m; facRev.err = ''; })
-    .catch((e) => { facRev.map = null; facRev.err = e && e.code === 'nokey' ? 'nokey' : (e && e.message) || 'API error'; })
+    .then((j) => {
+      // Each member's revive setting decides the marker: Everyone = on; Friends & faction = on in your own faction;
+      // No one = off. Torn's is_revivable (you can revive them right now) also counts as on.
+      const m = new Map();
+      for (const x of (j && j.members) || []) {
+        const set = String(x.revive_setting || ''), mine = !fp.id;
+        const st = x.is_revivable || /^everyone/i.test(set) || (mine && /friends/i.test(set)) ? 'on' : /friends/i.test(set) ? 'some' : /^no\s*one/i.test(set) ? 'off' : 'unk';
+        m.set(Number(x.id), { st, set });
+      }
+      facRev.map = m; facRev.err = '';
+    })
+    .catch((e) => { facRev.map = null; facRev.err = e && e.code === 'nokey' ? 'nokey' : (e && e.message) || 'API error'; if (facRev.err !== 'nokey') console.warn('[TUCC Defib] faction revive markers:', facRev.err); })
     .then(() => { facRev.key = key; facRev.at = Date.now(); facRev.busy = false; renderFac(); });
 }
 function renderFac() {
@@ -910,22 +920,23 @@ function renderFac() {
   for (const a of document.querySelectorAll('a[href*="profiles.php?XID="]')) {
     const id = Number((/XID=(\d+)/.exec(a.getAttribute('href')) || [])[1]);
     if (!m.has(id)) continue;
-    const row = a.closest('li, tr'); if (!row || !row.parentElement || row.closest('.tucc-win, #df-hud')) continue;
+    const row = a.closest('li, tr, [class*="table-row"], [class*="row___"], [class*="member___"]'); if (!row || !row.parentElement || row.closest('.tucc-win, #df-hud')) continue;
     const k = row.parentElement; if (!byList.has(k)) byList.set(k, new Map());
     const rows = byList.get(k); if (!rows.has(id)) rows.set(id, a);
   }
   let on = 0, all = 0; const marks = [];
   for (const rows of byList.values()) {
     if (rows.size < 3) continue;
-    for (const [id, a] of rows) { const v = m.get(id); all++; if (v.on) on++; marks.push([a, v]); }
+    for (const [id, a] of rows) { const v = m.get(id); all++; if (v.st === 'on') on++; marks.push([a, v]); }
   }
   const count = `${on} of ${all} accept your revives`;
   for (const [a, v] of marks) {
     let dot = a.nextElementSibling && a.nextElementSibling.classList.contains('df-rv') ? a.nextElementSibling : null;
-    const cls = 'df-rv ' + (v.on ? 'on' : 'off'), tip = (v.on ? 'You can revive this player' : 'Revives off for you' + (v.set ? ' (' + v.set + ')' : '')) + ' · ' + count;
+    const say = { on: 'Revives on', some: 'Revives: friends & faction only', off: 'Revives off', unk: 'Revive setting not shown' }[v.st];
+    const cls = 'df-rv ' + v.st, tip = say + (v.set && v.st !== 'some' ? ' (' + v.set + ')' : '') + ' · ' + count;
     if (!dot) { dot = document.createElement('span'); a.after(dot); }
     if (dot.className !== cls) dot.className = cls;
-    if (dot.title !== tip) { dot.title = tip; dot.setAttribute('aria-label', tip); dot.textContent = v.on ? '+' : ''; }
+    if (dot.title !== tip) { dot.title = tip; dot.setAttribute('aria-label', tip); dot.textContent = v.st === 'on' ? '+' : v.st === 'unk' ? '?' : ''; }
   }
   const old = document.getElementById('df-rvhead'); if (old) old.remove();   // the count no longer sits in the page layout
 }
