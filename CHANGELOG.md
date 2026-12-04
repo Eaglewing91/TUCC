@@ -2,6 +2,16 @@
 
 All dates are 2026. Versions before 0.14.4 were private test builds.
 
+## 0.16.13-tablet · 4 December
+
+**Defib 1.2.4**
+- The revive dot now sits at the start of each member's icons, where it can't be hidden behind the honour bar.
+
+## 0.16.12-tablet · 4 December
+
+**Defib 1.2.3**
+- New setting: "Revive markers on faction pages". Switch it off and faction pages are left untouched, with no API call for them.
+
 ## 0.16.11-tablet · 4 December
 
 **Defib 1.2.2**
