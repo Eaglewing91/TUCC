@@ -2,7 +2,7 @@
 
 One userscript for Torn that bundles Eaglewing's Torn tools (20 modules, including WinterValor's TORN Auction Price Checker, with his permission) behind one key screen, one dark theme (in five accent colours: Red, Blue, Purple, Teal and Graphite) and one shared Torn API engine.
 
-Version **0.16.15-tablet** · by **Eaglewing [571041]** · licence **GPL-3.0-or-later** · for Tampermonkey and Torn PDA (PDA support is new; 0.14.5 fixes a fault that stopped TUCC loading in PDA at all).
+Version **0.16.16-tablet** · by **Eaglewing [571041]** · licence **GPL-3.0-or-later** · for Tampermonkey and Torn PDA (PDA support is new; 0.14.5 fixes a fault that stopped TUCC loading in PDA at all).
 
 **[Install TUCC](https://raw.githubusercontent.com/Eaglewing91/TUCC/main/TUCC.user.js)** · [Changelog](CHANGELOG.md) · [Terms of Service](TOS.md) · [Compliance record](COMPLIANCE.md) · [Credits](CREDITS.md)
 
@@ -64,7 +64,7 @@ These never call the Torn API and need no key. They work only with the page you 
 
 | Module | Version | Where it works | What it does |
 |---|---|---|---|
-| **Torn Spectrum** | 1.7.0 | every page | Accessibility colour layers and reading aids for Torn, including read aloud and a readable font (visual only; the font is its only download). |
+| **Torn Spectrum** | 1.7.1 | every page | Accessibility colour layers and reading aids for Torn, including read aloud and a readable font (visual only; the font is its only download). |
 | **Attack Hybrid Ultimate** | 3.7.3 | attack pages | Attack page: drag Torn's attack buttons and weapon bar anywhere; keys 1-4; one press = one action; shows only your chosen Leave / Mug / Hosp. Based on scripts by olesien [2187764]. |
 | **OpenMarket (Enhanced)** | 1.1.0 | the Item Market, auctions and bazaars | Item market, auction house and bazaars: quality % and bonus values on weapons and armour, plus a Min Q filter. Original by Snickelfritz (GNU GPLv3), enhanced by Eaglewing. |
 | **Cash Desk** | 1.1.0 | your property vault, company funds and trades | Vault and company funds: one-click 25m / 50m / 100m / 250m / 500m deposit and withdraw, plus Deposit All (only what fits in the vault). Trades: Offer All Cash. One click = one press of Torn's own button; it never confirms for you. Reads the page only; no requests. |

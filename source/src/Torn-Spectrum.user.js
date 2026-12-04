@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Spectrum
 // @namespace    https://github.com/Eaglewing91
-// @version      1.7.0
+// @version      1.7.1
 // @description  Sensory-friendly colour layers for Torn, built with autism, ADHD and visual needs in mind — calm / low-stimulation themes, coloured reading overlays, colour-blind assist, reading ruler, reduced motion, paused animated images and readable text. Visual only, no API key. Its only request is the readable font, once, from TUCC's own GitHub. Read aloud uses your device's built-in voices.
 // @author       Eaglewing [571041]
 // @license      MIT
@@ -397,15 +397,18 @@
     if (speaking) return;
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed || !sel.rangeCount || !String(sel).trim()) { if (speakBtn) speakBtn.style.display = 'none'; return; }
-    const box = sel.getRangeAt(0).getBoundingClientRect(); if (!box.width && !box.height) return;
+    const rects = sel.getRangeAt(0).getClientRects(); if (!rects.length) return;
+    const first = rects[0], last = rects[rects.length - 1];
     if (!speakBtn) {
       speakBtn = document.createElement('button'); speakBtn.type = 'button'; speakBtn.className = 'tcl-speak'; speakBtn.textContent = '🔊'; speakBtn.title = 'Read aloud'; speakBtn.setAttribute('aria-label', 'Read aloud');
       speakBtn.addEventListener('mousedown', (e) => e.preventDefault());   // keep the selection
       speakBtn.addEventListener('click', () => { if (speaking) { stopReading(); return; } const m = grabSelection(); if (m) startReading(m); });
       document.body.appendChild(speakBtn);
     }
-    speakBtn.style.top = Math.max(6, Math.min(window.innerHeight - 40, box.bottom + 6)) + 'px';
-    speakBtn.style.left = Math.max(6, Math.min(window.innerWidth - 40, box.right - 16)) + 'px';
+    // Just above where the selection ends (below it if there's no room), so it doesn't cover the text being read.
+    const above = first.top - 40;
+    speakBtn.style.top = (above > 6 ? above : Math.min(window.innerHeight - 40, last.bottom + 6)) + 'px';
+    speakBtn.style.left = Math.max(6, Math.min(window.innerWidth - 40, last.right - 17)) + 'px';
     speakBtn.style.display = 'flex';
   }
   if (TTS) {

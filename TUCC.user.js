@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Ultimate Command Centre [TUCC]
 // @namespace    eaglewing.torn.tucc
-// @version      0.16.15-tablet
+// @version      0.16.16-tablet
 // @description  One install for Eaglewing's Torn tools: Travel 2.Dough, Torn Pulse, Attack Hybrid Ultimate, RW Energy Guard, OC Command Centre, Recruiting Mastered, OpenMarket (Enhanced), Torn Spectrum, Medal Detector, Lockpick, Cash Desk, Item Pins, Ranked Notes, plus War Room, Crimes Analyst, Company Manager, Market Watcher, Big Al's Watch and Defib. One API engine (shared budget, shared responses, pause on API errors, key in a header), one alerts centre and one TUCC page, opened from its own row in Torn's Areas list. Each module can be switched off.
 // @author       Eaglewing [571041]
 // @match        https://www.torn.com/*
@@ -108,7 +108,7 @@
 const TUCC = (() => {
   'use strict';
   const T_START = performance.now();                          // ms from the page starting to load until Tampermonkey ran TUCC
-  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || "0.16.15-tablet";
+  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || "0.16.16-tablet";
   const CORE = 'tucc_core:';
   const modules = [];
   const state = {}; // id -> { status, error, menus: [] }
@@ -1581,8 +1581,8 @@ const TUCC = (() => {
   return { register, version: VERSION, alert: (a) => addAlert(CORE_MOD, a) };
 })();
 
-/* ===================== MODULE: Torn Spectrum v1.7.0 (original script; TUCC changes listed in the build notes) ===================== */
-TUCC.register({"id": "spectrum", "where": "every page", "launch": {"menu": "Open Torn Spectrum", "hide": ".tcl-fab", "icon": "Aa", "hint": "Colour layers and reading aids"}, "name": "Torn Spectrum", "short": "Spectrum", "runAt": "start", "desc": "Accessibility colour layers and reading aids for Torn (visual only, no requests).", "keyLevel": "None", "version": "1.7.0", "matches": ["https://www.torn.com/*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
+/* ===================== MODULE: Torn Spectrum v1.7.1 (original script; TUCC changes listed in the build notes) ===================== */
+TUCC.register({"id": "spectrum", "where": "every page", "launch": {"menu": "Open Torn Spectrum", "hide": ".tcl-fab", "icon": "Aa", "hint": "Colour layers and reading aids"}, "name": "Torn Spectrum", "short": "Spectrum", "runAt": "start", "desc": "Accessibility colour layers and reading aids for Torn (visual only, no requests).", "keyLevel": "None", "version": "1.7.1", "matches": ["https://www.torn.com/*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
 
 // Torn Spectrum — Copyright (c) 2026 Eaglewing [571041]. Released under the MIT License (see LICENSE).
 
@@ -1967,15 +1967,18 @@ TUCC.register({"id": "spectrum", "where": "every page", "launch": {"menu": "Open
     if (speaking) return;
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed || !sel.rangeCount || !String(sel).trim()) { if (speakBtn) speakBtn.style.display = 'none'; return; }
-    const box = sel.getRangeAt(0).getBoundingClientRect(); if (!box.width && !box.height) return;
+    const rects = sel.getRangeAt(0).getClientRects(); if (!rects.length) return;
+    const first = rects[0], last = rects[rects.length - 1];
     if (!speakBtn) {
       speakBtn = document.createElement('button'); speakBtn.type = 'button'; speakBtn.className = 'tcl-speak'; speakBtn.textContent = '🔊'; speakBtn.title = 'Read aloud'; speakBtn.setAttribute('aria-label', 'Read aloud');
       speakBtn.addEventListener('mousedown', (e) => e.preventDefault());   // keep the selection
       speakBtn.addEventListener('click', () => { if (speaking) { stopReading(); return; } const m = grabSelection(); if (m) startReading(m); });
       document.body.appendChild(speakBtn);
     }
-    speakBtn.style.top = Math.max(6, Math.min(window.innerHeight - 40, box.bottom + 6)) + 'px';
-    speakBtn.style.left = Math.max(6, Math.min(window.innerWidth - 40, box.right - 16)) + 'px';
+    // Just above where the selection ends (below it if there's no room), so it doesn't cover the text being read.
+    const above = first.top - 40;
+    speakBtn.style.top = (above > 6 ? above : Math.min(window.innerHeight - 40, last.bottom + 6)) + 'px';
+    speakBtn.style.left = Math.max(6, Math.min(window.innerWidth - 40, last.right - 17)) + 'px';
     speakBtn.style.display = 'flex';
   }
   if (TTS) {

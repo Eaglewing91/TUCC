@@ -2,6 +2,11 @@
 
 All dates are 2026. Versions before 0.14.4 were private test builds.
 
+## 0.16.16-tablet · 4 December
+
+**Torn Spectrum 1.7.1**
+- The read aloud speaker now sits just above the text you selected, so it never covers the words being read.
+
 ## 0.16.15-tablet · 4 December
 
 **Torn Spectrum 1.7.0**
