@@ -2,6 +2,12 @@
 
 All dates are 2026. Versions before 0.14.4 were private test builds.
 
+## 0.16.10-tablet · 4 December
+
+**Defib 1.2.1**
+- Fixed the faction page shifting to the left. The "accept your revives" count no longer sits in the page; it's shown when you hover any marker.
+- Markers only go on the member list, not on the leader links in the faction's info box.
+
 ## 0.16.9-tablet · 4 December
 
 **Defib 1.2.0: who can you revive?**
