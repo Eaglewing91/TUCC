@@ -2,6 +2,11 @@
 
 All dates are 2026. Versions before 0.14.4 were private test builds.
 
+## 0.16.14-tablet · 4 December
+
+**Defib 1.2.5**
+- Faction page dots are now simpler: green "+" only when you can revive that member, grey for everyone else (including members whose setting Torn doesn't share). Hover still shows the setting.
+
 ## 0.16.13-tablet · 4 December
 
 **Defib 1.2.4**

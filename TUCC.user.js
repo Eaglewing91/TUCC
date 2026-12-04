@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Ultimate Command Centre [TUCC]
 // @namespace    eaglewing.torn.tucc
-// @version      0.16.13-tablet
+// @version      0.16.14-tablet
 // @description  One install for Eaglewing's Torn tools: Travel 2.Dough, Torn Pulse, Attack Hybrid Ultimate, RW Energy Guard, OC Command Centre, Recruiting Mastered, OpenMarket (Enhanced), Torn Spectrum, Medal Detector, Lockpick, Cash Desk, Item Pins, Ranked Notes, plus War Room, Crimes Analyst, Company Manager, Market Watcher, Big Al's Watch and Defib. One API engine (shared budget, shared responses, pause on API errors, key in a header), one alerts centre and one TUCC page, opened from its own row in Torn's Areas list. Each module can be switched off.
 // @author       Eaglewing [571041]
 // @match        https://www.torn.com/*
@@ -108,7 +108,7 @@
 const TUCC = (() => {
   'use strict';
   const T_START = performance.now();                          // ms from the page starting to load until Tampermonkey ran TUCC
-  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || "0.16.13-tablet";
+  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || "0.16.14-tablet";
   const CORE = 'tucc_core:';
   const modules = [];
   const state = {}; // id -> { status, error, menus: [] }
@@ -22182,8 +22182,8 @@ if (w.wasOpen()) w.open();
 
 });
 
-/* ===================== MODULE: Defib: Hospital Revive HUD v1.2.4 (original script; TUCC changes listed in the build notes) ===================== */
-TUCC.register({"id": "defib", "where": "the hospital and faction pages", "home": "/hospitalview.php", "launch": {"menu": "Open Defib", "icon": "✚", "hint": "Revive chances and clients"}, "name": "Defib: Hospital Revive HUD", "short": "Defib", "runAt": "idle", "native": true, "desc": "Hospital page, in the style of Lockpick: your revive chance on every patient, energy and revives left, one-press Best Revive / Best Client (one press = one click on that row's own Revive link; you confirm), a chance floor, client alerts, billing from Torn's revive records, and a formula that tunes itself to the chances Torn recorded.", "keyStore": "api_key", "keyLevel": "Limited (faction API access for faction mates' exact chances, the fit and faction alerts)", "version": "1.2.4", "matches": ["https://www.torn.com/*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
+/* ===================== MODULE: Defib: Hospital Revive HUD v1.2.5 (original script; TUCC changes listed in the build notes) ===================== */
+TUCC.register({"id": "defib", "where": "the hospital and faction pages", "home": "/hospitalview.php", "launch": {"menu": "Open Defib", "icon": "✚", "hint": "Revive chances and clients"}, "name": "Defib: Hospital Revive HUD", "short": "Defib", "runAt": "idle", "native": true, "desc": "Hospital page, in the style of Lockpick: your revive chance on every patient, energy and revives left, one-press Best Revive / Best Client (one press = one click on that row's own Revive link; you confirm), a chance floor, client alerts, billing from Torn's revive records, and a formula that tunes itself to the chances Torn recorded.", "keyStore": "api_key", "keyLevel": "Limited (faction API access for faction mates' exact chances, the fit and faction alerts)", "version": "1.2.5", "matches": ["https://www.torn.com/*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
 
 /*
  * The revive chance formula comes from Torn's wiki and the 2021 medical changes (Torn City Newspaper):
@@ -22986,7 +22986,7 @@ w.onopen = () => renderWin();
 /* ---------------------------------------------------------------- styles */
 GM_addStyle(`
 .df-rv{display:inline-block;flex:none;position:static;float:none;list-style:none;text-align:center;width:14px;height:14px;margin:2px 4px 0 0;border-radius:50%;vertical-align:middle;font:700 11px/14px Arial,Helvetica,sans-serif;color:#fff;box-sizing:border-box}
-.df-rv.on{background:#16a34a}.df-rv.some{background:#b45309}.df-rv.off{border:1px solid #6b7280;opacity:.55}.df-rv.unk{border:1px dashed #6b7280;color:#9ca3af;opacity:.7}
+.df-rv.on{background:#16a34a}.df-rv.off{border:1px solid #6b7280;opacity:.45}
 .df-ui{--df-bg:var(--tucc-bg,#14171b);--df-card:var(--tucc-s1,#1a1e23);--df-raise:var(--tucc-s3,#252a32);--df-line:var(--tucc-line,#2f353e);--df-text:var(--tucc-text,#e8ebee);--df-dim:var(--tucc-muted,#8d96a0);
   --df-good:var(--tucc-good,#34c99a);--df-mid:var(--tucc-warn,#f1b33c);--df-bad:var(--tucc-bad,#ef5f5f);--df-acc:var(--tucc-accent,#ef6b73);--df-fill:var(--tucc-accent-fill,#c8434d);--df-ink:var(--tucc-accent-ink,#fff);--df-num:var(--tucc-mono,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);
   font-family:var(--tucc-font,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif);color:var(--df-text);font-size:12px;line-height:1.4;box-sizing:border-box;text-align:left}
@@ -23114,10 +23114,10 @@ function renderFac() {
     let dot = row.querySelector('.df-rv');
     const want = tray ? tray : null;
     const say = { on: 'Revives on', some: 'Revives: friends & faction only', off: 'Revives off', unk: 'Revive setting not shown' }[v.st];
-    const cls = 'df-rv ' + v.st, tip = say + (v.set && v.st !== 'some' ? ' (' + v.set + ')' : '') + ' · ' + count;
+    const cls = 'df-rv ' + (v.st === 'on' ? 'on' : 'off'), tip = say + (v.set && v.st !== 'some' ? ' (' + v.set + ')' : '') + ' · ' + count;
     if (!dot) { dot = document.createElement(want && want.tagName === 'UL' ? 'li' : 'span'); if (want) want.prepend(dot); else a.after(dot); }
     if (dot.className !== cls) dot.className = cls;
-    if (dot.title !== tip) { dot.title = tip; dot.setAttribute('aria-label', tip); dot.textContent = v.st === 'on' ? '+' : v.st === 'unk' ? '?' : ''; }
+    if (dot.title !== tip) { dot.title = tip; dot.setAttribute('aria-label', tip); dot.textContent = v.st === 'on' ? '+' : ''; }
   }
   const old = document.getElementById('df-rvhead'); if (old) old.remove();   // the count no longer sits in the page layout
 }
