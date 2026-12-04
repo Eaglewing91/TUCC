@@ -2,6 +2,12 @@
 
 All dates are 2026. Versions before 0.14.4 were private test builds.
 
+## 0.16.15-tablet · 4 December
+
+**Torn Spectrum 1.7.0**
+- Read aloud: select any text and press the speaker to hear it in your device's own voice, with each word lit up as it's read. Choose the speed and voice in settings. Press the speaker again, or Escape, to stop.
+- Readable font now always works: Atkinson Hyperlegible, a font designed for easy reading, is loaded once and kept on your device, so it no longer needs to be installed.
+
 ## 0.16.14-tablet · 4 December
 
 **Defib 1.2.5**

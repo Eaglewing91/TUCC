@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Ultimate Command Centre [TUCC]
 // @namespace    eaglewing.torn.tucc
-// @version      0.16.14-tablet
+// @version      0.16.15-tablet
 // @description  One install for Eaglewing's Torn tools: Travel 2.Dough, Torn Pulse, Attack Hybrid Ultimate, RW Energy Guard, OC Command Centre, Recruiting Mastered, OpenMarket (Enhanced), Torn Spectrum, Medal Detector, Lockpick, Cash Desk, Item Pins, Ranked Notes, plus War Room, Crimes Analyst, Company Manager, Market Watcher, Big Al's Watch and Defib. One API engine (shared budget, shared responses, pause on API errors, key in a header), one alerts centre and one TUCC page, opened from its own row in Torn's Areas list. Each module can be switched off.
 // @author       Eaglewing [571041]
 // @match        https://www.torn.com/*
@@ -108,7 +108,7 @@
 const TUCC = (() => {
   'use strict';
   const T_START = performance.now();                          // ms from the page starting to load until Tampermonkey ran TUCC
-  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || "0.16.14-tablet";
+  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || "0.16.15-tablet";
   const CORE = 'tucc_core:';
   const modules = [];
   const state = {}; // id -> { status, error, menus: [] }
@@ -1581,8 +1581,8 @@ const TUCC = (() => {
   return { register, version: VERSION, alert: (a) => addAlert(CORE_MOD, a) };
 })();
 
-/* ===================== MODULE: Torn Spectrum v1.6.0 (original script; TUCC changes listed in the build notes) ===================== */
-TUCC.register({"id": "spectrum", "where": "every page", "launch": {"menu": "Open Torn Spectrum", "hide": ".tcl-fab", "icon": "Aa", "hint": "Colour layers and reading aids"}, "name": "Torn Spectrum", "short": "Spectrum", "runAt": "start", "desc": "Accessibility colour layers and reading aids for Torn (visual only, no requests).", "keyLevel": "None", "version": "1.6.0", "matches": ["https://www.torn.com/*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
+/* ===================== MODULE: Torn Spectrum v1.7.0 (original script; TUCC changes listed in the build notes) ===================== */
+TUCC.register({"id": "spectrum", "where": "every page", "launch": {"menu": "Open Torn Spectrum", "hide": ".tcl-fab", "icon": "Aa", "hint": "Colour layers and reading aids"}, "name": "Torn Spectrum", "short": "Spectrum", "runAt": "start", "desc": "Accessibility colour layers and reading aids for Torn (visual only, no requests).", "keyLevel": "None", "version": "1.7.0", "matches": ["https://www.torn.com/*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
 
 // Torn Spectrum — Copyright (c) 2026 Eaglewing [571041]. Released under the MIT License (see LICENSE).
 
@@ -1640,7 +1640,7 @@ TUCC.register({"id": "spectrum", "where": "every page", "launch": {"menu": "Open
  *    strong focus outline make it easier to keep your place.
  *
  * Reading and visual processing
- *  - May help players with dyslexia: coloured overlays, readable font, extra text
+ *  - May help players with dyslexia: read aloud, coloured overlays, readable font, extra text
  *    spacing, Paper and the reading ruler can make dense text easier to follow.
  *  - May help players with visual stress (Meares-Irlen syndrome): coloured overlays,
  *    Paper, Calm and lower contrast can reduce glare and text "moving".
@@ -1683,7 +1683,10 @@ TUCC.register({"id": "spectrum", "where": "every page", "launch": {"menu": "Open
  *
  * COMPLIANCE NOTES
  * - This script only changes how the page you are viewing LOOKS (CSS + overlays).
- * - It makes no requests of any kind (no Torn page requests, no API calls, no external sites).
+ * - No Torn page requests and no API calls. Its only request: the readable font (Atkinson Hyperlegible, SIL OFL),
+ *   downloaded once from TUCC's GitHub when you turn it on, then kept in this browser.
+ * - Read aloud uses the browser's own speech (speechSynthesis). By default it picks a voice that runs on this
+ *   device; voices marked "online" in the list are spoken by Google or Microsoft, who then receive the text.
  * - It never clicks, submits or triggers anything on the page.
  * - Pause animated images copies a still frame from images the page has ALREADY loaded
  *   onto a canvas. It never downloads or re-downloads an image.
@@ -1724,6 +1727,9 @@ TUCC.register({"id": "spectrum", "where": "every page", "launch": {"menu": "Open
     rulerDim: 50,
     readableFont: false,
     textSpacing: false,
+    readAloud: false,
+    readRate: 100,
+    readVoice: '',
     underlineLinks: false,
     strongFocus: false,
     pauseGifs: false,
@@ -1820,7 +1826,7 @@ TUCC.register({"id": "spectrum", "where": "every page", "launch": {"menu": "Open
              `transition-duration:0.001ms !important;transition-delay:0s !important;scroll-behavior:auto !important;}`;
     }
     if (s.readableFont) {
-      css += `body,body :where(${TEXT_SEL})${NOT_ICON}{font-family:"Atkinson Hyperlegible","Lexend","OpenDyslexic",Verdana,Tahoma,sans-serif !important;}`;
+      css += `body,body :where(${TEXT_SEL})${NOT_ICON}{font-family:"${FONT_FAMILY}","Atkinson Hyperlegible",Verdana,Tahoma,sans-serif !important;}`;
     }
     if (s.textSpacing) {
       css += `body :where(${TEXT_SEL})${NOT_ICON}{letter-spacing:0.04em !important;word-spacing:0.12em !important;}`;
@@ -1868,7 +1874,128 @@ TUCC.register({"id": "spectrum", "where": "every page", "launch": {"menu": "Open
   }
   const queueRuler = () => { if (!rulerQueued) { rulerQueued = true; requestAnimationFrame(drawRuler); } };
 
+  /* ------------------------------------------------------------------ */
+  /*  Readable font: Atkinson Hyperlegible (Braille Institute, SIL OFL)  */
+  /*  Loaded once from TUCC's own GitHub and kept on this device, so it  */
+  /*  works even if the font isn't installed. Never asks Torn for it.    */
+  /* ------------------------------------------------------------------ */
+  const FONT_FAMILY = 'TUCC Hyperlegible';
+  const FONT_SRC = ['https://raw.githubusercontent.com/Eaglewing91/TUCC/main/fonts/', 'https://cdn.jsdelivr.net/gh/Eaglewing91/TUCC@main/fonts/'];
+  const FONT_FILES = [['AtkinsonHyperlegible-Regular.ttf', '400'], ['AtkinsonHyperlegible-Bold.ttf', '700']];
+  let fontState = '';
+  const b64 = { to: (buf) => { let t = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(t); },
+                from: (str) => { const t = atob(str), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u.buffer; } };
+  function fontBytes(file) {
+    const ck = 'tcl-font-' + file;
+    try { const c = localStorage.getItem(ck); if (c) return Promise.resolve(b64.from(c)); } catch (e) { /* storage blocked */ }
+    const keep = (buf) => { try { localStorage.setItem(ck, b64.to(buf)); } catch (e) { /* full or blocked: just not kept */ } return buf; };
+    const viaGM = () => new Promise((res, rej) => {
+      if (typeof GM_xmlhttpRequest !== 'function') return rej();
+      try { GM_xmlhttpRequest({ method: 'GET', url: FONT_SRC[0] + file, responseType: 'arraybuffer', timeout: 20000, onload: (r) => (r.status === 200 && r.response ? res(r.response) : rej()), onerror: rej, ontimeout: rej }); } catch (e) { rej(); }
+    });
+    const viaFetch = () => fetch(FONT_SRC[1] + file).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()));
+    return viaGM().catch(viaFetch).then(keep);
+  }
+  async function loadFont() {
+    if (fontState || typeof FontFace !== 'function' || !document.fonts) return;
+    fontState = 'loading';
+    try {
+      for (const [file, weight] of FONT_FILES) { const f = new FontFace(FONT_FAMILY, await fontBytes(file), { weight }); await f.load(); document.fonts.add(f); }
+      fontState = 'ready';
+    } catch (e) { fontState = ''; }   // falls back to Verdana; tried again next time the setting is applied
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Read aloud: select text, press the speaker. Uses the voices built  */
+  /*  into your device/browser (speechSynthesis). Nothing leaves the     */
+  /*  browser and no requests are made. The word being read is lit up.   */
+  /* ------------------------------------------------------------------ */
+  const TTS = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function';
+  const HL = typeof CSS !== 'undefined' && CSS.highlights && typeof Highlight === 'function';
+  let speakBtn = null, speaking = false, readMap = null;
+  const voices = () => (TTS ? speechSynthesis.getVoices() : []);
+  function pickVoice() {
+    const v = voices(); if (!v.length) return null;
+    // Default: a voice that runs on this device (some browser voices send the text to Google or Microsoft to speak it).
+    const local = v.filter((x) => x.localService);
+    return v.find((x) => x.voiceURI === s.readVoice) || local.find((x) => /^en(-|_)GB/i.test(x.lang)) || local.find((x) => /^en/i.test(x.lang)) || v.find((x) => /^en/i.test(x.lang)) || null;
+  }
+  // The selected text, plus where each piece of it sits on the page (to light up the word being read).
+  function grabSelection() {
+    const sel = window.getSelection(); if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+    const r = sel.getRangeAt(0), root = r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer : r.commonAncestorContainer.parentNode;
+    if (root.closest && root.closest('.tcl-panel, .tcl-speak, input, textarea')) return null;
+    const parts = []; let text = '';
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (r.intersectsNode(n) && n.parentElement && !n.parentElement.closest('script,style') && getComputedStyle(n.parentElement).display !== 'none' ? 1 : 2) });
+    for (let n = w.currentNode.nodeType === 3 ? w.currentNode : w.nextNode(); n; n = w.nextNode()) {
+      const a = n === r.startContainer ? r.startOffset : 0, b = n === r.endContainer ? r.endOffset : n.data.length; if (b <= a) continue;
+      if (text && !/\s$/.test(text)) text += ' ';
+      parts.push({ n, a, at: text.length }); text += n.data.slice(a, b);
+    }
+    return text.trim() ? { text, parts } : null;
+  }
+  function lightWord(i, len) {
+    if (!HL || !readMap) return;
+    let p = null; for (const x of readMap.parts) { if (x.at <= i) p = x; else break; } if (!p) return;
+    const off = p.a + (i - p.at), end = Math.min(p.n.data.length, off + Math.max(1, len || (readMap.text.slice(i).match(/^\S+/) || [' '])[0].length));
+    try { const rg = document.createRange(); rg.setStart(p.n, off); rg.setEnd(p.n, end); CSS.highlights.set('tcl-read', new Highlight(rg)); } catch (e) { /* page changed */ }
+  }
+  function stopReading() {
+    if (TTS) speechSynthesis.cancel(); speaking = false; readMap = null;
+    if (HL) CSS.highlights.delete('tcl-read');
+    if (speakBtn) { speakBtn.textContent = '🔊'; speakBtn.title = 'Read aloud'; speakBtn.style.display = 'none'; }
+  }
+  function startReading(m) {
+    stopReading(); readMap = m; speaking = true;
+    speakBtn.textContent = '■'; speakBtn.title = 'Stop reading'; speakBtn.style.display = 'flex';
+    // Read in sentence-sized pieces: some browsers stop long speech part-way.
+    const chunks = []; const re = /[^.!?\n]+[.!?]*\s*|\n+/g; let mt, cur = null;
+    while ((mt = re.exec(m.text))) { if (!cur || cur.t.length > 180) { cur = { t: '', at: mt.index }; chunks.push(cur); } cur.t += mt[0]; }
+    const v = pickVoice(); let k = 0;
+    const next = () => {
+      if (!speaking) return; if (k >= chunks.length) { stopReading(); return; }
+      const c = chunks[k++], u = new SpeechSynthesisUtterance(c.t);
+      if (v) { try { u.voice = v; u.lang = v.lang; } catch (e) { /* voice gone: default voice */ } } u.rate = Math.max(0.5, Math.min(2, s.readRate / 100));
+      u.onboundary = (e) => { if (e.name === 'word' || e.name === undefined) lightWord(c.at + e.charIndex, e.charLength); };
+      u.onend = next; u.onerror = () => stopReading();
+      speechSynthesis.speak(u);
+    };
+    next();
+  }
+  function placeSpeak() {
+    if (!TTS || !s.enabled || !s.readAloud) { if (speakBtn) speakBtn.style.display = 'none'; return; }
+    if (speaking) return;
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount || !String(sel).trim()) { if (speakBtn) speakBtn.style.display = 'none'; return; }
+    const box = sel.getRangeAt(0).getBoundingClientRect(); if (!box.width && !box.height) return;
+    if (!speakBtn) {
+      speakBtn = document.createElement('button'); speakBtn.type = 'button'; speakBtn.className = 'tcl-speak'; speakBtn.textContent = '🔊'; speakBtn.title = 'Read aloud'; speakBtn.setAttribute('aria-label', 'Read aloud');
+      speakBtn.addEventListener('mousedown', (e) => e.preventDefault());   // keep the selection
+      speakBtn.addEventListener('click', () => { if (speaking) { stopReading(); return; } const m = grabSelection(); if (m) startReading(m); });
+      document.body.appendChild(speakBtn);
+    }
+    speakBtn.style.top = Math.max(6, Math.min(window.innerHeight - 40, box.bottom + 6)) + 'px';
+    speakBtn.style.left = Math.max(6, Math.min(window.innerWidth - 40, box.right - 16)) + 'px';
+    speakBtn.style.display = 'flex';
+  }
+  if (TTS) {
+    let selT = 0;
+    document.addEventListener('selectionchange', () => { clearTimeout(selT); selT = setTimeout(placeSpeak, 250); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && speaking) stopReading(); });
+    window.addEventListener('scroll', () => { if (speakBtn && !speaking) speakBtn.style.display = 'none'; }, { passive: true });
+    try { speechSynthesis.addEventListener('voiceschanged', () => { if (panel) fillVoices(); }); } catch (e) { /* old browser */ }
+  }
+  function fillVoices() {
+    const sel = panel && panel.querySelector('select[data-key="readVoice"]'); if (!sel) return;
+    const v = voices().slice().sort((a, b) => (/^en/i.test(b.lang) - /^en/i.test(a.lang)) || a.name.localeCompare(b.name));
+    sel.innerHTML = '<option value="">Default</option>' + v.map((x) => `<option value="${x.voiceURI.replace(/"/g, '&quot;')}">${x.name.replace(/</g, '&lt;')} (${x.lang})${x.localService ? '' : ' · online'}</option>`).join('');
+    sel.value = s.readVoice;
+  }
+
   function applyAll() {
+    if (s.enabled && s.readableFont) loadFont();
+    if (!(s.enabled && s.readAloud) && speaking) stopReading();
+    placeSpeak();
     fxStyle.textContent = effectsCSS();
     applyOverlay();
     drawRuler();
@@ -2077,8 +2204,9 @@ TUCC.register({"id": "spectrum", "where": "every page", "launch": {"menu": "Open
             ${range('rulerHeight', 'Band height', 30, 250, 5, 'px')}
             ${range('rulerDim', 'Dimming', 15, 85, 1, '%')}
           </div>
-          ${tog('readableFont', 'Readable font', 'Uses Atkinson Hyperlegible / Lexend / OpenDyslexic if installed, else Verdana')}
+          ${tog('readableFont', 'Readable font', 'Atkinson Hyperlegible, designed for easy reading')}
           ${tog('textSpacing', 'Extra text spacing', 'Wider letter and word spacing')}
+          ${TTS ? tog('readAloud', 'Read aloud', 'Select text, then press the speaker') + `<div class="tcl-sub" data-read-opts>${range('readRate', 'Speed', 50, 150, 5, '%')}<label class="tcl-row"><span>Voice</span><select data-key="readVoice"><option value="">Default</option></select></label></div>` : ''}
           ${tog('underlineLinks', 'Underline links', 'So links don\u2019t rely on colour alone')}
           ${tog('strongFocus', 'Strong focus outline', 'Bright outline for keyboard navigation')}
           ${tog('pauseGifs', 'Pause animated images', 'Freezes animated profile pictures, signatures and honor bars. Tap one to play it.')}
@@ -2104,7 +2232,7 @@ TUCC.register({"id": "spectrum", "where": "every page", "launch": {"menu": "Open
       </div>
       <div class="tcl-foot">
         <p>Open any time from your avatar menu → <strong>Torn Spectrum</strong>.<span class="tcl-keys"> Keyboard: <kbd>Alt+Shift+C</kbd> panel · <kbd>Alt+Shift+X</kbd> on/off.</span></p>
-        <p>Visual only. No API key, no network requests; settings stay in this browser.</p>
+        <p>Visual only. No API key; settings stay in this browser.</p>
         <button type="button" class="tcl-btn tcl-btn-ghost" data-action="reset-all">Reset everything</button>
       </div>`;
   }
@@ -2126,6 +2254,7 @@ TUCC.register({"id": "spectrum", "where": "every page", "launch": {"menu": "Open
     panel.querySelector('#tcl-desc').textContent = p ? p.desc : '';
     panel.querySelector('[data-ruler-opts]').hidden = !s.ruler;
     panel.querySelector('[data-gif-opts]').hidden = !s.pauseGifs;
+    const ro = panel.querySelector('[data-read-opts]'); if (ro) ro.hidden = !s.readAloud;
     panel.querySelector('[data-fab-opts]').hidden = !floaterWanted();
     panel.classList.toggle('tcl-off', !s.enabled);
   }
@@ -2160,6 +2289,7 @@ TUCC.register({"id": "spectrum", "where": "every page", "launch": {"menu": "Open
     panel.setAttribute('aria-labelledby', 'tcl-title');
     panel.hidden = true;
     panel.innerHTML = panelHTML();
+    fillVoices();
     panel.addEventListener('input', onInput);
     panel.addEventListener('change', onInput);
     panel.addEventListener('click', onAction);
@@ -2322,6 +2452,9 @@ TUCC.register({"id": "spectrum", "where": "every page", "launch": {"menu": "Open
 .tcl-row output{text-align:right;font-variant-numeric:tabular-nums;font-size:12.5px;color:#cfd3d8}
 .tcl-sub{margin:0 0 6px 30px}
 .tcl-sub[hidden]{display:none}
+.tcl-speak{position:fixed;z-index:2147483646;display:none;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:2px solid #3f9e89;border-radius:50%;background:#1f2327;color:#fff;font-size:16px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+.tcl-speak:hover{background:#2c3036}
+::highlight(tcl-read){background-color:#ffe680;color:#000}
 
 .tcl-toggle{position:relative;display:flex;align-items:flex-start;gap:10px;padding:7px 0;cursor:pointer;color:#e8e8e8}
 .tcl-toggle input{position:absolute;opacity:0;width:1px;height:1px}

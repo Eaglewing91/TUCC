@@ -1,8 +1,8 @@
 # TUCC compliance record
 
-First full check: v0.10.7-tablet (2 November 2026). Last updated: **v0.16.14-tablet (4 December 2026)**.
+First full check: v0.10.7-tablet (2 November 2026). Last updated: **v0.16.15-tablet (4 December 2026)**.
 
-## Current status: v0.16.14
+## Current status: v0.16.15
 
 | Check (tested on 10 mock Torn pages, 5 simulated minutes each, every module on) | Result |
 |---|---|
@@ -90,7 +90,7 @@ Two passes: a scan of every network call, scripted click, navigation and timer i
 
 | Item | Detail |
 |---|---|
-| Outside sites (read-only, no key sent) | Prometheus (api.prombot.co.uk), TornIntel (torn-intel.com), YATA (yata.yt) and TornW3B (weav3r.dev) for Travel 2.Dough; tornprobability.com for OC Command Centre; raw.githubusercontent.com for the update checker. All declared in `@connect`. TornW3B receives item IDs only; Torn Probability receives OC names and pass rates only if success chances are switched on. |
+| Outside sites (read-only, no key sent) | Prometheus (api.prombot.co.uk), TornIntel (torn-intel.com), YATA (yata.yt) and TornW3B (weav3r.dev) for Travel 2.Dough; tornprobability.com for OC Command Centre; raw.githubusercontent.com for the update checker and Torn Spectrum's readable font (once, then kept locally; jsDelivr as a backup). All declared in `@connect`. TornW3B receives item IDs only; Torn Probability receives OC names and pass rates only if success chances are switched on. |
 | OC Command Centre settings from mail | When you open a faction mail containing an OC settings code on the Messages page, OC Command Centre applies those CPR settings automatically (with Undo). It reads the page you are viewing and sends nothing, so it is within the rules, but a mail can change settings without asking. |
 
 ## Added: Defib: Hospital Revive HUD 1.0.0 (v0.13.0)

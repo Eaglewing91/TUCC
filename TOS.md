@@ -20,6 +20,7 @@ These are read-only. No API key and nothing about you is sent to any of them.
 | [TornW3B](https://weav3r.dev/) by Weav3r [1853324] | Travel 2.Dough: bazaar prices | Item IDs only | Yes (switch off "Include bazaar prices") |
 | [Torn Probability](https://tornprobability.com/) by Allenone | OC Command Centre: role weights; optional success chances | Nothing for role weights; OC names and pass rates only if you turn on success chances | Role weights yes; success chances no |
 | WinterValor's auction search service (torn-auction-search.cfeternal.workers.dev) | TORN Auction Price Checker: past auction prices | The item name, bonuses and quality you search for | Searches only when you click Price Check or Search |
+| GitHub (raw.githubusercontent.com, cdn.jsdelivr.net), this project's own repo | Torn Spectrum: readable font | Nothing (plain request for the font file, once; it is then kept on your device) | Only when you turn on "Readable font" |
 
 ### Other scripts on your device
 
@@ -31,4 +32,4 @@ These are read-only. No API key and nothing about you is sent to any of them.
 
 Each service has its own terms on its site; using a module that reads from it means using that service.
 
-TUCC version 0.16.14-tablet · Eaglewing [571041]. Reviewed 4 December 2026. The same table is shown in TUCC's API Keys app, under the key boxes.
+TUCC version 0.16.15-tablet · Eaglewing [571041]. Reviewed 4 December 2026. The same table is shown in TUCC's API Keys app, under the key boxes.
