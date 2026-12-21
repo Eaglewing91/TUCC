@@ -2,6 +2,12 @@
 
 All dates are 2026. Versions before 0.14.4 were private test builds.
 
+## 0.16.18-tablet · 21 December
+
+**OC Command Centre 4.3.3**
+- Added the two newest OCs: Caught in the Crossfire (level 7) and Disorderly Conduct (level 2), with their roles, so CPR rules can be set for them.
+- New OCs now appear in the CPR editor by themselves, with their level and roles, from Torn's own OC list (checked at most once a day when you open the editor).
+
 ## 0.16.17-tablet · 4 December
 
 **Torn Spectrum 1.7.2**

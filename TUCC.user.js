@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Ultimate Command Centre [TUCC]
 // @namespace    eaglewing.torn.tucc
-// @version      0.16.17-tablet
+// @version      0.16.18-tablet
 // @description  One install for Eaglewing's Torn tools: Travel 2.Dough, Torn Pulse, Attack Hybrid Ultimate, RW Energy Guard, OC Command Centre, Recruiting Mastered, OpenMarket (Enhanced), Torn Spectrum, Medal Detector, Lockpick, Cash Desk, Item Pins, Ranked Notes, plus War Room, Crimes Analyst, Company Manager, Market Watcher, Big Al's Watch and Defib. One API engine (shared budget, shared responses, pause on API errors, key in a header), one alerts centre and one TUCC page, opened from its own row in Torn's Areas list. Each module can be switched off.
 // @author       Eaglewing [571041]
 // @match        https://www.torn.com/*
@@ -108,7 +108,7 @@
 const TUCC = (() => {
   'use strict';
   const T_START = performance.now();                          // ms from the page starting to load until Tampermonkey ran TUCC
-  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || "0.16.17-tablet";
+  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || "0.16.18-tablet";
   const CORE = 'tucc_core:';
   const modules = [];
   const state = {}; // id -> { status, error, menus: [] }
@@ -5960,8 +5960,8 @@ TUCC.register({"id": "recruit", "where": "the User List", "home": "/page.php?sid
 
 });
 
-/* ===================== MODULE: OC Command Centre v4.3.2 (original script; TUCC changes listed in the build notes) ===================== */
-TUCC.register({"id": "oc", "where": "every page", "launch": {"host": "eaglewing-oc-command-centre", "hide": "#launcher", "menu": "OC Command Centre / CPR settings", "icon": "◎", "hint": "Organised crimes"}, "name": "OC Command Centre", "short": "OC", "runAt": "idle", "desc": "Faction organised crimes: live overview, CPR helpers on the crimes page, item costs and reports.", "keyStore": "eaglewing_oc_command_centre_v1_key", "keyLevel": "Minimal (faction API access for the live overview)", "tos": {"external": "OC Command Centre: role weights and success chances from <a href=\"https://tornprobability.com/\" target=\"_blank\" rel=\"noopener\">tornprobability.com</a> (scenario and CPR numbers only)"}, "version": "4.3.2", "matches": ["https://www.torn.com/*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
+/* ===================== MODULE: OC Command Centre v4.3.3 (original script; TUCC changes listed in the build notes) ===================== */
+TUCC.register({"id": "oc", "where": "every page", "launch": {"host": "eaglewing-oc-command-centre", "hide": "#launcher", "menu": "OC Command Centre / CPR settings", "icon": "◎", "hint": "Organised crimes"}, "name": "OC Command Centre", "short": "OC", "runAt": "idle", "desc": "Faction organised crimes: live overview, CPR helpers on the crimes page, item costs and reports.", "keyStore": "eaglewing_oc_command_centre_v1_key", "keyLevel": "Minimal (faction API access for the live overview)", "tos": {"external": "OC Command Centre: role weights and success chances from <a href=\"https://tornprobability.com/\" target=\"_blank\" rel=\"noopener\">tornprobability.com</a> (scenario and CPR numbers only)"}, "version": "4.3.3", "matches": ["https://www.torn.com/*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
 
 // OC Command Centre
 // Copyright (c) 2026 Eaglewing [571041]. Released under the MIT licence (see LICENSE).
@@ -6044,12 +6044,12 @@ TUCC.register({"id": "oc", "where": "every page", "launch": {"host": "eaglewing-
     // OC difficulty levels (Torn wiki), used to group OCs in Settings.
     const OC_LEVELS = {
         1: ['First Aid and Abet', 'Mob Mentality', 'Pet Project'],
-        2: ['Thou Shalt Not Steal', 'Cash Me If You Can', 'Best of the Lot'],
+        2: ['Thou Shalt Not Steal', 'Cash Me If You Can', 'Best of the Lot', 'Disorderly Conduct'],   // Disorderly Conduct: added by Torn, 28 Oct 2026
         3: ['Smoke and Wing Mirrors', 'Market Forces', 'Gaslight the Way'],
         4: ['Snow Blind', 'Plucking the Lotus Petal', 'Stage Fright', 'Earn Your Stripes'],   // Earn Your Stripes: added by Torn, 24 Nov 2026
         5: ['Guardian Ángels', 'Honey Trap', 'Counter Offer', 'No Reserve'],
         6: ['Bidding War', 'Leave No Trace', 'Dish It Out', 'Sneaky Git Grab'],
-        7: ['Blast from the Past', 'Window of Opportunity', 'Cleared for Takeoff'],
+        7: ['Blast from the Past', 'Window of Opportunity', 'Cleared for Takeoff', 'Caught in the Crossfire'],   // Caught in the Crossfire: added by Torn, 17 Dec 2026
         8: ['Break the Bank', 'Ship Happens', 'Clinical Precision', 'Stacking the Deck', 'Lock Stock', 'Manifest Cruelty'],
         9: ['Ace in the Hole', 'Gone Fission', 'Hostile Takeover'],
         10: ['Crane Reaction'],
@@ -6064,6 +6064,8 @@ TUCC.register({"id": "oc", "where": "every page", "launch": {"host": "eaglewing-
         "Blast from the Past": ["PICKLOCK #1", "HACKER", "ENGINEER", "BOMBER", "MUSCLE", "PICKLOCK #2"],
         "Window of Opportunity": ["ENGINEER", "LOOTER #1", "LOOTER #2", "MUSCLE #1", "MUSCLE #2"],
         "Cleared for Takeoff": ["IMITATOR", "TECHIE", "PICKPOCKET", "LOOKOUT", "ASSASSIN", "INTERROGATOR"],
+        "Caught in the Crossfire": ["ASSASSIN #1", "ASSASSIN #2", "SNIPER #1", "SNIPER #2", "ENFORCER"],
+        "Disorderly Conduct": ["VANDAL", "ARSONIST", "MUSCLE", "LOOTER"],
         "Break the Bank": ["THIEF #1", "MUSCLE #2", "MUSCLE #3", "ROBBER", "THIEF #2", "MUSCLE #1"],
         "Clinical Precision": ["ASSASSIN", "CAT BURGLAR", "CLEANER", "IMITATOR"],
         "Stacking the Deck": ["DRIVER", "CAT BURGLAR", "HACKER", "IMITATOR"],
@@ -7458,10 +7460,29 @@ TUCC.register({"id": "oc", "where": "every page", "launch": {"host": "eaglewing-
         }
         return roles;
     }
+    // Torn's own list of every OC (torn -> organizedcrimes, public data), checked at most once a day,
+    // so a newly released OC shows up in Settings with its level and roles without a script update.
+    const CATALOG_KEY = 'occc-oc-catalog', DAY_MS = 86400000;
+    let ocCatalog = (() => { try { const c = lsGet(CATALOG_KEY, null); return c && Array.isArray(c.list) ? c : null; } catch (_) { return null; } })();
+    let catalogBusy = false;
+    async function refreshCatalog() {
+        if (catalogBusy || !key || (ocCatalog && Date.now() - ocCatalog.at < DAY_MS)) return;
+        catalogBusy = true;
+        try {
+            const data = await apiRequest('torn/organizedcrimes');
+            const list = (data?.organizedcrimes || []).filter(o => o && typeof o.name === 'string').map(o => ({
+                name: o.name.slice(0, 60), level: Number(o.difficulty) || null,
+                roles: (Array.isArray(o.slots) ? o.slots : []).map(sl => String(sl?.position_info?.label || sl?.name || '').toUpperCase().slice(0, 40)).filter(Boolean),
+            }));
+            if (list.length) { ocCatalog = { at: Date.now(), list }; try { lsSet(CATALOG_KEY, ocCatalog); } catch (_) {} if (currentView === 'cpr') renderCprEditor(); }
+        } catch (_) { /* keep the built-in table */ } finally { catalogBusy = false; }
+    }
+    const catalogEntry = name => (ocCatalog?.list || []).find(o => normalize(o.name) === normalize(name));
     function cprOCNames() {
         const names = new Map();
         const add = name => { if (name && !names.has(normalize(name))) names.set(normalize(name), String(name)); };
         Object.values(OC_LEVELS).flat().forEach(add);
+        (ocCatalog?.list || []).forEach(o => add(o.name));
         Object.keys(settings.rules.ocs).forEach(add);
         cprAddedOCs.forEach(add);
         return [...names.values()].sort((a, b) => a.localeCompare(b));
@@ -7469,12 +7490,14 @@ TUCC.register({"id": "oc", "where": "every page", "launch": {"host": "eaglewing-
     // Level for grouping: the known table first, then any open crime's difficulty.
     function ocLevel(name) {
         for (const [level, names] of Object.entries(OC_LEVELS)) if (names.some(n => normalize(n) === normalize(name))) return Number(level);
+        const cat = catalogEntry(name);
+        if (cat?.level) return cat.level;
         const open = (liveRaw?.crimes || []).find(c => normalize(c?.name) === normalize(name) && Number(c?.difficulty));
         return open ? Number(open.difficulty) : null;
     }
     function knownRoles(ocName) {
         const k = Object.keys(OC_ROLES).find(n => normalize(n) === normalize(ocName));
-        return k ? OC_ROLES[k] : [];
+        return k ? OC_ROLES[k] : (catalogEntry(ocName)?.roles || []);
     }
     function rulesSummary(rules) {
         if (!rulesActive(rules)) return 'No CPR rules set yet.';
@@ -8706,7 +8729,7 @@ button.occ-join-disabled{filter:grayscale(1);opacity:0.45;cursor:not-allowed !im
         updateView();
         $('#main-scroll').scrollTop = 0;
         if (view === 'live') { renderLive(); refreshLive(false); }
-        if (view === 'cpr') renderCprEditor();
+        if (view === 'cpr') { renderCprEditor(); refreshCatalog(); }
     }
     function applyLauncherPos() {
         if (!launcher) return;
