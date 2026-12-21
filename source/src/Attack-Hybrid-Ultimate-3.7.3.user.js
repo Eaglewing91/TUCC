@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Attack Hybrid Ultimate
 // @namespace    https://github.com/Eaglewing91
-// @version      3.7.3
+// @version      3.7.4
 // @description  Lets you drag Torn's own attack buttons (Start fight / Leave / Mug / Hosp) anywhere on the attack page by a grip on the weapon bar (Primary / Secondary / Melee / Temp), which moves with them. Before the fight any weapon button (or key 1-4) starts the fight; after that each one attacks with its weapon; when the fight ends it presses your chosen Leave / Mug / Hosp. One press = one action. Only your chosen finish option is shown, placed where your last-clicked weapon button was. Sends no requests of its own. No API usage.
 // @author       Eaglewing [571041] - based on original scripts by olesien [2187764]
 // @match        https://www.torn.com/page.php?sid=attack&user2ID=*
@@ -112,8 +112,9 @@
      * STATE FROM LOCALSTORAGE
      ***********************************************************/
 
-    // Attack type: 1 = Leave, 2 = Mug, 3 = Hospitalize
-    let attackType = Number(localStorage.getItem(TYPE_KEY)) || 2;
+    // Attack type: 1 = Leave, 2 = Mug, 3 = Hospitalize, 4 = All (every finish option stays on screen and you
+    // press the one you want). All is the default until you pick one, so a first fight never hides anything.
+    let attackType = Number(localStorage.getItem(TYPE_KEY)) || 4;
 
     // Drag offset of Torn's buttons from their starting spot
     let offset = { x: 0, y: 0 };
@@ -513,10 +514,12 @@
     // Returns: the button, "unknown" if finish is shown but your option isn't
     // there, or null if the fight isn't over.
     function findChosenFinishButton() {
-        const word = FINISH_WORDS[attackType] || "mug";
+        const word = FINISH_WORDS[attackType];
         for (const box of document.querySelectorAll(DIALOG_BUTTONS_SELECTOR)) {
             const buttons = finishButtonsIn(box);
             if (!buttons) continue;
+            // All options, or a mission finisher on offer (Interrogate, Kiss and so on): you choose, nothing is pressed for you.
+            if (!word || hasSpecialFinish(buttons)) return "unknown";
             const chosen = buttons.find((b) => (b.textContent || "").trim().toLowerCase().includes(word));
             return chosen || "unknown";
         }
@@ -664,6 +667,11 @@
         return finish.length >= 2 ? buttons : null;
     }
 
+    // A finish option that isn't Leave / Mug / Hosp: a mission finisher such as Interrogate or Kiss.
+    function hasSpecialFinish(buttons) {
+        return buttons.some((b) => { const t = (b.textContent || "").trim(); return t && !ALL_FINISH_RE.test(t); });
+    }
+
     function handleFinish() {
 
         const bar = document.querySelector(".hybridWeaponBar");
@@ -683,10 +691,12 @@
                 return;
             }
 
-            const word = FINISH_WORDS[attackType] || "mug";
-            const chosen = buttons.find((b) => (b.textContent || "").trim().toLowerCase().includes(word));
+            const word = FINISH_WORDS[attackType];
+            const chosen = word && !hasSpecialFinish(buttons)
+                ? buttons.find((b) => (b.textContent || "").trim().toLowerCase().includes(word))
+                : null;
 
-            // Safety: if your option can't be found, hide nothing.
+            // All options chosen, a mission finisher is on offer, or your option can't be found: hide nothing.
             if (!chosen) {
                 box.dataset.hybridFinishDone = "1";
                 return;
@@ -787,7 +797,10 @@
                     <label for="mug">Mug</label>
 
                     <input type="radio" id="hosp" name="attackType" value="hosp" ${attackType === 3 ? "checked" : ""}>
-                    <label for="hosp" style="padding-right:10px;">Hosp</label>
+                    <label for="hosp">Hosp</label>
+
+                    <input type="radio" id="allopts" name="attackType" value="all" ${attackType === 4 ? "checked" : ""}>
+                    <label for="allopts" style="padding-right:10px;">All</label>
 
                     <span>
                         Drag the <b>✥</b> on the weapon bar to move the attack buttons
@@ -829,7 +842,7 @@
                 }
 
                 // Attack type (reloads the page to re-order the buttons)
-                const types = { leave: 1, mug: 2, hosp: 3 };
+                const types = { leave: 1, mug: 2, hosp: 3, allopts: 4 };
                 if (types[id]) {
                     localStorage.setItem(TYPE_KEY, String(types[id]));
                     location.reload();

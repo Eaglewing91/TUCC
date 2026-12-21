@@ -1,8 +1,8 @@
 # TUCC compliance record
 
-First full check: v0.10.7-tablet (2 November 2026). Last updated: **v0.16.18-tablet (4 December 2026)**.
+First full check: v0.10.7-tablet (2 November 2026). Last updated: **v0.16.19-tablet (21 December 2026)**.
 
-## Current status: v0.16.18
+## Current status: v0.16.19
 
 | Check (tested on 10 mock Torn pages, 5 simulated minutes each, every module on) | Result |
 |---|---|
@@ -115,3 +115,18 @@ Two passes: a scan of every network call, scripted click, navigation and timer i
 | Hunting pay learner | After your own real click on a hunting session button, reads the money from the result Torn shows on the page you are viewing, for up to 20 seconds, then stops watching. No request is made; script-made clicks are ignored (tested). Keeps your last 60 hunts locally. |
 | Requests to torn.com | None (tested). |
 | Outside requests | Unchanged: Prometheus, TornIntel, YATA and TornW3B, read-only, nothing about you sent. |
+
+## Added: Crime Desk 1.0.0 (v0.16.19)
+
+| Check | Result |
+|---|---|
+| What it does | Colours, labels and a header badge on the Crimes page you are viewing. It never clicks, never commits a crime, never picks an option for you. |
+| Crime data | Reads a copy of the crime data Torn's own page already loads (`page.php?sid=crimesData`) while you view it, for morale and burglary target expiry. Torn's page gets the reply untouched. No request of its own (tested: 0 torn.com requests). |
+| Scamming | Reads the scam data Torn's page loads while you view Scamming (each target's bar, cursor, rounds and mark) and works out the best response with Crime Morale's solver (tobytorn, MIT). It only outlines a button and adds a tag; it never presses a response, and hovering does nothing. Quick-respond scripts that act on hover or send on click were left out on purpose. |
+| Arson profit per nerve | (average payout - market value of what the recipe uses up) / nerve. Payouts are built in; item values come from `torn/items` (Public key, shared engine, once a day). |
+| Arson recipes | Built into the script (data from Torn Arsonist's Ledger, MIT). TUCC does not contact that script's site or any other outside site for them. |
+| Arson and Hustling | Read only from the page you are viewing (job rows, fire meter, audience bars) and the crime data Torn's page loads. Tags only; they never place, stoke, bet or click. |
+| Moved-row guard | A pickpocketing row that just moved is covered for about a second so a tap doesn't land on the wrong mark. It only blocks; it never acts. |
+| Torn API | Shoplifting security only: `torn/shoplifting` (Public key, through the shared engine, kept 30 seconds), with shop names from `torn/crimes` and `torn/{id}/subcrimes`. Nothing on the other crimes. |
+| Outside links | A Guide link to wiki.torn.com for the crime you are on. No outside requests, no WebSockets. |
+| Left out on purpose | Anything that picks or presses for you: scamming solvers, quick-commit buttons, disposal auto-selectors, alerts from background tabs. |

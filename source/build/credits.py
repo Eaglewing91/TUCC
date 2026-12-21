@@ -46,6 +46,16 @@ CREDITS = [
         'Optional "BSP stats" column: shows the battle stats predictions and spies that Battle Stats Predictor (BSP) by TDup has saved in your own browser. BSP and its prediction service are TDup\'s work. TUCC includes none of BSP\'s code, makes no requests to BSP\'s server, and shows nothing unless you run BSP yourself'],
          link='https://www.torn.com/forums.php#/p=threads&f=67&t=16290324'),
     dict(module='Crimes Analyst', author=[ME], licence='MIT', tucc=True),
+    dict(module='Crime Desk', author=[ME], licence='MIT', tucc=True, based=[
+        'Pickpocketing mark table and the moved-row guard idea: Crime Morale by tobytorn (MIT), https://github.com/tobytorn/crime-morale',
+        'Disposal method ratings: "Torn Crimes 2.0 - Disposal" by Korbrm [2931507] (MIT)',
+        'Arson building burn data (rurality and flammability): the Arson guide\'s quick reference sheet on the Torn forums, as collected in Torn Crimes 2.0 Assistant by mat-mcc-uk, https://github.com/mat-mcc-uk/mat-mcc-uk-torn-crimes-assistant',
+        'Arson recipes and payout ranges per scenario (igniter, what to place, what to stoke with): Torn Arsonist\'s Ledger by Yukio [906148] (MIT), https://greasyfork.org/en/scripts/580005-torn-arsonist-s-ledger',
+        'Arson fuel rules for jobs without a recipe: the Arson guides on the Torn forums (Brief Day 1 Arson Guide, In-Depth Guide) and item data (also the Fuel guide stats) from Torn Arson Helper by PedroXimenez (MIT), https://greasyfork.org/scripts/567180-torn-arson-helper',
+        'Burglary, Disposal needs, Shoplifting, Forgery, Graffiti, Card Skimming, Bootlegging, Cracking and pickpocketing skill rules: the Crimes 2.0 In-Depth Guide series on the Torn forums, as collected in Torn Crimes 2.0 Assistant by mat-mcc-uk',
+        'Hustling bet calls: the Hustling guides on the Torn forums',
+        'Scamming solver (best response, strategies Exp, Decepticon and Grift Horse): Crime Morale by tobytorn (MIT), used as written',
+        'All reworked for TUCC, except the scamming solver, which is used as written']),
     dict(module='Company Manager', author=[ME], licence='MIT', tucc=True),
     dict(module='Market Watcher', author=[ME], licence='MIT', tucc=True),
     dict(module='Defib: Hospital Revive HUD', author=[ME], licence='MIT', tucc=True, based=[

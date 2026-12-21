@@ -2,6 +2,29 @@
 
 All dates are 2026. Versions before 0.14.4 were private test builds.
 
+## 0.16.19-tablet · 21 December
+
+**Attack Hybrid Ultimate 3.7.4**
+- Mission finishers (Interrogate, Kiss and so on) are never hidden: when one is on offer, every finish option stays on screen and you press the one you want.
+- New Attack type: All. Every finish option stays on screen. It's the default until you pick Leave, Mug or Hosp, so a first fight never hides anything.
+
+**Crime Desk 1.0.0 (new)**
+- Crime morale shown in the Crimes header, with a link to the guide for the crime you're on.
+- Pickpocketing: marks coloured by difficulty (levels 1 to 6), red when their activity isn't worth it or they're too hard for your skill, a star on the best build, and a short cover on rows that just moved so taps don't land on the wrong mark.
+- Disposal: each method coloured from safe to dangerous for that job, the safest one outlined, a note of what it needs, and a list in the header of everything today's jobs need.
+- Burglary: Case first, Case more or Burgle now on each target, with rough odds and how many casings the target wants, plus time left, amber under 12 hours.
+- Shoplifting: shops with all security down are marked (Public key), plus a security table in the window. Each shop also gets a tag read from the page (no key needed): All security down, Guard away, Partly down, Wait, or Too hot when notoriety is high.
+- Card Skimming: Leave it, Break-even, Worth recovering or honor ready on each skimmer. The header shows your total card details, what they'd sell for now and how many more to the next price tier.
+- Forgery: the step you're on, flagged when it's one that often fails, and the best project for your skill in the header.
+- Cracking: rough value per nerve and worst-case nerve for each target, the best one starred, and targets above your skill marked.
+- Graffiti: best spray colour per district for cash and for reputation, and tags left to 5 stars.
+- Bootlegging: which genre to copy next and Cinephile honor progress, in the header.
+- Arson: a small tag beside each job's name with how hard it is (Easy, Tight, Hard, or a damage limit such as Under 30%) and a plan for that job. Arson fuel setting: Lean (default: 1 fuel on jobs with no burn target or stoke step) or Max payout (the tested recipe: what to plant, what to place and how many, what to light it with, and what to stoke with and when. Recipes cover 237 jobs). Other jobs get a plan from the client's rules (1 fuel when there's no damage target; a fuel per area plus one for total destruction; 1 Potassium Nitrate for "less than" jobs; low-suspicion fuel for insurance and accidental jobs). While it burns: Safe to stoke or Let it burn, Wait (red intensity or high momentum) or Leave it (crew here), with the stoke step. Each recipe job also shows profit per nerve (payout less the market value of the fuel, per nerve spent; Public key for prices). The Crime Desk window has a Fuel guide: power, momentum, spread, ignite risk, stoke risk and suspicion for each fuel, as bars.
+- Hustling: Win or Lose on the most interested audience member, ❤ favourites first. Aim for Skill (default: win as often as the audience allows, since a win gives the most skill per nerve, and keep them from leaving) or Money (build attention, then cash in). A Collect note shows when the shill or pickpocket is holding money.
+- Scamming: the best response for each target, worked out several moves ahead: the button to press gets a green outline, and a short tag gives the move, its score and time left when under 12 hours. Strategy in the Crime Desk window: Exp (safe, default), Decepticon (honor) or Grift Horse ($1m scam; doesn't avoid critical failures). Solver from Crime Morale by tobytorn (MIT).
+- Tags sit beside each job or target name and follow the TUCC theme.
+- Highlights only. It never commits a crime or clicks anything for you.
+
 ## 0.16.18-tablet · 21 December
 
 **OC Command Centre 4.3.3**
