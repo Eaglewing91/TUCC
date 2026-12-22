@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Ultimate Command Centre [TUCC]
 // @namespace    eaglewing.torn.tucc
-// @version      0.16.20-tablet
+// @version      0.16.21-tablet
 // @description  One install for Eaglewing's Torn tools: Travel 2.Dough, Torn Pulse, Attack Hybrid Ultimate, RW Energy Guard, OC Command Centre, Recruiting Mastered, OpenMarket (Enhanced), Torn Spectrum, Medal Detector, Lockpick, Cash Desk, Item Pins, Ranked Notes, plus War Room, Crimes Analyst, Company Manager, Market Watcher, Big Al's Watch and Defib. One API engine (shared budget, shared responses, pause on API errors, key in a header), one alerts centre and one TUCC page, opened from its own row in Torn's Areas list. Each module can be switched off.
 // @author       Eaglewing [571041]
 // @match        https://www.torn.com/*
@@ -108,7 +108,7 @@
 const TUCC = (() => {
   'use strict';
   const T_START = performance.now();                          // ms from the page starting to load until Tampermonkey ran TUCC
-  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || "0.16.20-tablet";
+  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || "0.16.21-tablet";
   const CORE = 'tucc_core:';
   const modules = [];
   const state = {}; // id -> { status, error, menus: [] }
@@ -22355,8 +22355,8 @@ if (w.wasOpen()) w.open();
 
 });
 
-/* ===================== MODULE: Crime Desk v1.0.1 (original script; TUCC changes listed in the build notes) ===================== */
-TUCC.register({"id": "crimedesk", "where": "the Crimes page", "home": "/page.php?sid=crimes", "launch": {"menu": "Open Crime Desk", "icon": "☷", "hint": "Crime helpers"}, "name": "Crime Desk", "short": "Crime Desk", "runAt": "start", "native": true, "desc": "Crimes 2.0 helpers for 12 of the 13 crimes on the crime pages: crime morale, pickpocketing mark colours and a moved-row guard, disposal method colours, burglary time left, shoplifting security, arson job difficulty and fire warnings, hustling win or lose calls, scamming best-response hints, and guide links. Highlights and advice only.", "keyStore": "api_key", "keyLevel": "Public (only for shoplifting security and arson item prices; everything else needs no key)", "version": "1.0.1", "matches": ["https://www.torn.com/page.php?sid=crimes*", "https://www.torn.com/loader.php?sid=crimes*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
+/* ===================== MODULE: Crime Desk v1.0.2 (original script; TUCC changes listed in the build notes) ===================== */
+TUCC.register({"id": "crimedesk", "where": "the Crimes page", "home": "/page.php?sid=crimes", "launch": {"menu": "Open Crime Desk", "icon": "☷", "hint": "Crime helpers"}, "name": "Crime Desk", "short": "Crime Desk", "runAt": "start", "native": true, "desc": "Crimes 2.0 helpers for 12 of the 13 crimes on the crime pages: crime morale, pickpocketing mark colours and a moved-row guard, disposal method colours, burglary time left, shoplifting security, arson job difficulty and fire warnings, hustling win or lose calls, scamming best-response hints, and guide links. Highlights and advice only.", "keyStore": "api_key", "keyLevel": "Public (only for shoplifting security and arson item prices; everything else needs no key)", "version": "1.0.2", "matches": ["https://www.torn.com/page.php?sid=crimes*", "https://www.torn.com/loader.php?sid=crimes*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
 
 /*
  * Compliance
@@ -22966,12 +22966,15 @@ function arsonProfit(r) {
 }
 function arsonFire(row) {
   const fm = row.querySelector('[class*="fireMeter"]'), lab = fm ? fm.getAttribute('aria-label') || '' : '';
-  if (!fm || /\boff\b/i.test(lab)) return null;
   const hot = ((/(yellow|orange|red)/i.exec(lab) || [])[1] || '').toLowerCase();
-  if (!hot) return null;
+  // Alight if the meter names an intensity, or Torn's own row says so: damage on the meter, or a Stoke / Dampen button.
+  const dmg = parseInt(((row.querySelector('[class*="percentInFront"]') || {}).textContent || '').replace(/[^\d]/g, ''), 10) || 0;
+  const acting = [...row.querySelectorAll('button')].some((b) => /^\s*(stoke|dampen)\b/i.test(b.textContent || b.getAttribute('aria-label') || ''));
+  if ([...row.querySelectorAll('button')].some((b) => /^\s*collect\b/i.test(b.textContent || b.getAttribute('aria-label') || ''))) return { c: 'g', text: 'Collect', done: true };
+  if (!hot && !dmg && !acting) return null;
   const fl = row.querySelector('[class*="flame"]'), mo = /momentum(\d+)/.exec(fl ? String(fl.className) : '');
   const rs = (row.querySelector('[class*="responderStatus"]') || { getAttribute: () => '' }).getAttribute('aria-label') || '';
-  const crew = +((/speed (\d+) of 5/i.exec(rs) || [])[1] || 0), here = /arriv/i.test(rs);
+  const crew = +((/speed (\d+) of 5/i.exec(rs) || [])[1] || 0), here = /arriv|on scene/i.test(rs);
   if (hot === 'red') return { c: 'r', text: 'Wait' };
   if (here || crew >= 4) return { c: 'r', text: 'Leave it' };
   if (mo && +mo[1] >= 3) return { c: 'a', text: 'Wait' };
@@ -23076,12 +23079,14 @@ function markArson(root) {
     }
     const rec = arsonRecipe(job.story), fire = arsonFire(row);
     let res;
-    if (fire && fire.c === 'g' && !(rec && (rec.stoke || rec.damp))) fire.text = 'Let it burn';
-    if (fire) res = { c: fire.c, text: fire.text, plan: rec ? [rec.stoke, rec.damp].filter(Boolean).join('\n') : '' };
+    if (fire && !fire.done && fire.c === 'g' && !(rec && (rec.stoke || rec.damp))) fire.text = 'Let it burn';
+    if (fire && fire.done) res = { c: 'g', text: 'Collect', plan: '' };
+    else if (fire) res = { c: fire.c, text: fire.text, plan: rec ? [rec.stoke, rec.damp].filter(Boolean).join('\n') : '' };
     else {
       res = arsonJob(job.title, job.areas, job.reqs);
       // Lean: a job with no burn target, fuel rule or stoke step needs just 1 fuel. Max payout: the tested recipe.
-      const lean = S.arsonMode !== 'max' && rec && res.simple && !rec.stoke && !rec.damp;
+      // Lean only on jobs with no requirement at all; anything the client asks for gets the tested recipe.
+      const lean = S.arsonMode !== 'max' && rec && res.simple && !job.reqs.length && !rec.stoke && !rec.damp;
       if (lean) { if (rec.ev) res.plan = 'Plant ' + rec.ev + '\n' + res.plan; if (S.arsonPpn) res.text += ' · ' + arsonLean(rec.raw).text; }
       else if (rec) { res.plan = rec.lines.join('\n'); if (S.arsonPpn) res.text += ' · ' + rec.ppn.text; }
     }

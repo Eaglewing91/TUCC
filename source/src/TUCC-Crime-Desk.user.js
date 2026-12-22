@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Crime Desk
 // @namespace    eaglewing.torn.tucc.crimedesk
-// @version      1.0.1
+// @version      1.0.2
 // @description  Crimes 2.0 helpers on the crime pages: crime morale, pickpocketing mark colours and a moved-row guard, disposal method colours, burglary target expiry, shoplifting security, arson job difficulty and fire warnings, hustling win or lose calls, scamming best-response hints, and guide links. Highlights and advice only: never commits crimes for you.
 // @author       Eaglewing [571041]
 // @match        https://www.torn.com/page.php?sid=crimes*
@@ -619,12 +619,15 @@ function arsonProfit(r) {
 }
 function arsonFire(row) {
   const fm = row.querySelector('[class*="fireMeter"]'), lab = fm ? fm.getAttribute('aria-label') || '' : '';
-  if (!fm || /\boff\b/i.test(lab)) return null;
   const hot = ((/(yellow|orange|red)/i.exec(lab) || [])[1] || '').toLowerCase();
-  if (!hot) return null;
+  // Alight if the meter names an intensity, or Torn's own row says so: damage on the meter, or a Stoke / Dampen button.
+  const dmg = parseInt(((row.querySelector('[class*="percentInFront"]') || {}).textContent || '').replace(/[^\d]/g, ''), 10) || 0;
+  const acting = [...row.querySelectorAll('button')].some((b) => /^\s*(stoke|dampen)\b/i.test(b.textContent || b.getAttribute('aria-label') || ''));
+  if ([...row.querySelectorAll('button')].some((b) => /^\s*collect\b/i.test(b.textContent || b.getAttribute('aria-label') || ''))) return { c: 'g', text: 'Collect', done: true };
+  if (!hot && !dmg && !acting) return null;
   const fl = row.querySelector('[class*="flame"]'), mo = /momentum(\d+)/.exec(fl ? String(fl.className) : '');
   const rs = (row.querySelector('[class*="responderStatus"]') || { getAttribute: () => '' }).getAttribute('aria-label') || '';
-  const crew = +((/speed (\d+) of 5/i.exec(rs) || [])[1] || 0), here = /arriv/i.test(rs);
+  const crew = +((/speed (\d+) of 5/i.exec(rs) || [])[1] || 0), here = /arriv|on scene/i.test(rs);
   if (hot === 'red') return { c: 'r', text: 'Wait' };
   if (here || crew >= 4) return { c: 'r', text: 'Leave it' };
   if (mo && +mo[1] >= 3) return { c: 'a', text: 'Wait' };
@@ -729,12 +732,14 @@ function markArson(root) {
     }
     const rec = arsonRecipe(job.story), fire = arsonFire(row);
     let res;
-    if (fire && fire.c === 'g' && !(rec && (rec.stoke || rec.damp))) fire.text = 'Let it burn';
-    if (fire) res = { c: fire.c, text: fire.text, plan: rec ? [rec.stoke, rec.damp].filter(Boolean).join('\n') : '' };
+    if (fire && !fire.done && fire.c === 'g' && !(rec && (rec.stoke || rec.damp))) fire.text = 'Let it burn';
+    if (fire && fire.done) res = { c: 'g', text: 'Collect', plan: '' };
+    else if (fire) res = { c: fire.c, text: fire.text, plan: rec ? [rec.stoke, rec.damp].filter(Boolean).join('\n') : '' };
     else {
       res = arsonJob(job.title, job.areas, job.reqs);
       // Lean: a job with no burn target, fuel rule or stoke step needs just 1 fuel. Max payout: the tested recipe.
-      const lean = S.arsonMode !== 'max' && rec && res.simple && !rec.stoke && !rec.damp;
+      // Lean only on jobs with no requirement at all; anything the client asks for gets the tested recipe.
+      const lean = S.arsonMode !== 'max' && rec && res.simple && !job.reqs.length && !rec.stoke && !rec.damp;
       if (lean) { if (rec.ev) res.plan = 'Plant ' + rec.ev + '\n' + res.plan; if (S.arsonPpn) res.text += ' · ' + arsonLean(rec.raw).text; }
       else if (rec) { res.plan = rec.lines.join('\n'); if (S.arsonPpn) res.text += ' · ' + rec.ppn.text; }
     }

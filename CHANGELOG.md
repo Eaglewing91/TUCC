@@ -2,6 +2,12 @@
 
 All dates are 2026. Versions before 0.14.4 were private test builds.
 
+## 0.16.21-tablet · 22 December
+
+**Crime Desk 1.0.2**
+- Arson: a burning job is now always picked up (from its damage and Torn's Stoke button), so every lit fire shows Safe to stoke, Let it burn, Wait or Leave it. A finished job says Collect.
+- Arson: Lean (1 fuel) now applies only to jobs with no requirement at all. Any job the client sets a condition on shows its tested recipe.
+
 ## 0.16.20-tablet · 22 December
 
 **Crime Desk 1.0.1**
