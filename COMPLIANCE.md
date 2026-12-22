@@ -1,15 +1,15 @@
 # TUCC compliance record
 
-First full check: v0.10.7-tablet (2 November 2026). Last updated: **v0.16.22-tablet (22 December 2026)**.
+First full check: v0.10.7-tablet (2 November 2026). Last updated: **v0.17.0-tablet (22 December 2026)**.
 
-## Current status: v0.16.22
+## Current status: v0.17.0
 
 | Check (tested on 10 mock Torn pages, 5 simulated minutes each, every module on) | Result |
 |---|---|
 | Requests to torn.com after the page loads | 0 on every page |
 | Page errors | 0 |
 | API key in the console | Never |
-| Torn API calls | Through one engine, 60 a minute by default. Key in a request header on API v2; in the address on API v1, still used by Lockpick, Torn Pulse, Medal Detector, Company Manager and Market Watcher. |
+| Torn API calls | Through one engine, 60 a minute by default. API v2 only, with the key in a request header, never in the address. |
 | Hidden tabs | No API calls from any module while the tab is hidden (0 in 5 simulated minutes on every page). Each checks once when you come back to the tab. |
 | Torn says slow down | An API error for too many requests, or an HTTP 429, 502, 503 or 504 reply, pauses every module and tab (60 seconds for 429, 30 for the others, longer if Torn's reply says so). |
 | War Room BSP stats column (new, off by default) | Tested with and without BSP data present: reads Battle Stats Predictor's saved predictions from the browser's storage for torn.com; makes no request for it; leaves that data unchanged; does not read the BSP key; copies nothing into TUCC's storage. Offered only when BSP is set up in the browser. |

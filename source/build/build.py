@@ -161,8 +161,7 @@ header = f"""// ==UserScript==
  *                        public community tools (faction OCs, company management and
  *                        recruiting); other: accessibility (Torn Spectrum), personal award goals (Medal Detector), notes on
  *                        ranked war items (Ranked Notes), your own Items page (Item Pins) and your own money (Cash Desk).
- * Key Storage & Sharing: Stored / Used only for automation (sent only to api.torn.com; header on v2, address on v1, which
- *                        Lockpick, Torn Pulse, Medal Detector, Company Manager and Market Watcher use).
+ * Key Storage & Sharing: Stored / Used only for automation (sent only to api.torn.com, in a request header; API v2 only).
  *                        Torn PDA: saved data and the key sit in the Torn page's storage inside the app (PDA has no
  *                        separate script storage). PDA's own key is used only if you press "Use Torn PDA key".
  * Key Access Level:      Per module. Limited covers every shared module; OC Command Centre's live overview and Defib's

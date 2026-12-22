@@ -2,6 +2,13 @@
 
 All dates are 2026. Versions before 0.14.4 were private test builds.
 
+## 0.17.0-tablet · 22 December
+
+**All of TUCC now uses Torn API v2**
+- Lockpick 1.4.10, Torn Pulse 2.11.1, Medal Detector 2.2.2, Company Manager 1.0.1 and Market Watcher 1.0.1 have moved over from API v1.
+- Your API key now always goes in a request header, never in a web address.
+- Your keys, settings, goals and history carry over.
+
 ## 0.16.22-tablet · 22 December
 
 **Crime Desk 1.0.3**

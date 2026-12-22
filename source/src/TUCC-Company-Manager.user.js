@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Company Manager (TUCC)
 // @namespace    eaglewing.torn.tucc.company
-// @version      1.0.0
+// @version      1.0.1
 // @description  Company page: employee effectiveness, inactivity and addiction flags, working stats, wages, and company funds, popularity and trains. API only; reads, never acts.
 // @author       Eaglewing [571041]
 // @match        https://www.torn.com/companies.php*
@@ -11,7 +11,7 @@
 // ==/UserScript==
 
 /*
- * Compliance: Torn API only (v1 company selections, through TUCC's shared engine).
+ * Compliance: Torn API only (v2 company selections, through TUCC's shared engine).
  * No clicks, no form submits, no page requests. Names are plain links you click yourself.
  */
 if (typeof tucc === 'undefined' || !tucc) return;
@@ -32,19 +32,17 @@ async function load(force) {
   if (loading) return;
   loading = true; err = ''; draw();
   try {
-    const main = await tucc.api('/company/', { selections: 'profile,employees' }, { ttl: 120, nocache: !!force });
-    let detailed = null;
-    try { detailed = (await tucc.api('/company/', { selections: 'detailed' }, { ttl: 120, nocache: !!force })).company_detailed || null; } catch (e) { detailed = null; }
-    data = { company: main.company || {}, employees: main.company_employees || {}, detailed, at: Date.now() };
+    const j = await tucc.api('/v2/company', { selections: 'profile,employees' }, { ttl: 120, nocache: !!force });
+    const c = j.profile || {};
+    data = { company: c, employees: j.employees || [], detailed: c.funds != null, at: Date.now() };
   } catch (e) { err = errText(e); }
   loading = false; draw();
 }
 
 function rows() {
   const nowS = Date.now() / 1000;
-  return Object.entries(data.employees || {}).map(([id, e]) => {
-    e = e || {};
-    const eff = e.effectiveness || {};
+  return data.employees.filter(Boolean).map((e) => {
+    const eff = e.effectiveness || {}, st = e.stats || {};
     const la = e.last_action || {};
     const idleDays = num(la.timestamp) ? Math.floor((nowS - num(la.timestamp)) / 86400) : null;
     const flags = [];
@@ -52,8 +50,8 @@ function rows() {
     if (num(eff.addiction) != null && num(eff.addiction) <= -5) flags.push(['bad', `addict ${num(eff.addiction)}`]);
     if (S.low && num(eff.total) != null && num(eff.total) < S.low) flags.push(['warn', 'low']);
     return {
-      id: Number(id), name: e.name || ('#' + id), pos: e.position || '', days: num(e.days_in_company), wage: num(e.wage),
-      man: num(e.manual_labor), int: num(e.intelligence), end: num(e.endurance), eff: num(eff.total), effD: eff,
+      id: Number(e.id), name: e.name || ('#' + e.id), pos: (e.position && e.position.name) || '', days: num(e.days_in_company), wage: num(e.wage),
+      man: num(st.manual_labor), int: num(st.intelligence), end: num(st.endurance), eff: num(eff.total), effD: eff,
       idle: idleDays, rel: la.relative || '', flags,
     };
   });
@@ -66,7 +64,7 @@ function draw() {
   if (loading && !data) { w.set('<div class="note">Loading company…</div>'); return; }
   if (err && !data) { w.set(`<div class="note bad">${esc(err)}</div><button type="button" class="b" data-act="reload">Try again</button>`); bind(); return; }
   if (!data) { w.set('<div class="note">No data yet.</div>'); return; }
-  const c = data.company, d = data.detailed || {};
+  const c = data.company, inc = c.income || {}, staff = c.employees || {};
   const list = rows();
   const hasStats = list.some((r) => r.eff != null || r.man != null);
   const k = S.sort, dir = S.dir;
@@ -76,22 +74,22 @@ function draw() {
     return (typeof x === 'string' ? x.localeCompare(y) : x - y) * dir;
   });
   const wageWeek = list.reduce((s, r) => s + (r.wage || 0), 0) * 7;
-  const weekly = num(c.weekly_income);
+  const weekly = num(inc.weekly);
   const kpi = (v, l) => `<div class="kpi"><b>${v}</b><span>${esc(l)}</span></div>`;
   const kpis = [
     kpi(c.rating != null ? esc(c.rating) + '★' : '–', 'Rating'),
-    kpi(`${F.num(num(c.employees_hired))}/${F.num(num(c.employees_capacity))}`, 'Staff'),
-    kpi(F.short(num(c.daily_income)), 'Daily income'),
+    kpi(`${F.num(num(staff.hired))}/${F.num(num(staff.capacity))}`, 'Staff'),
+    kpi(F.short(num(inc.daily)), 'Daily income'),
     kpi(F.short(weekly), 'Weekly income'),
-    kpi(F.short(num(c.daily_customers)), 'Daily customers'),
+    kpi(F.short(num(c.customers && c.customers.daily)), 'Daily customers'),
   ];
   if (data.detailed) kpis.push(
-    kpi(F.short(num(d.company_funds)), 'Funds'),
-    kpi(F.num(num(d.popularity)), 'Popularity'),
-    kpi(F.num(num(d.efficiency)), 'Efficiency'),
-    kpi(F.num(num(d.environment)), 'Environment'),
-    kpi(F.num(num(d.trains_available)), 'Trains available'),
-    kpi(F.short(num(d.advertising_budget)), 'Ad budget / day'));
+    kpi(F.short(num(c.funds)), 'Funds'),
+    kpi(F.num(num(c.popularity)), 'Popularity'),
+    kpi(F.num(num(c.efficiency)), 'Efficiency'),
+    kpi(F.num(num(c.environment)), 'Environment'),
+    kpi(F.num(num(c.trains)), 'Trains available'),
+    kpi(F.short(num(c.advertisement_budget)), 'Ad budget / day'));
   const flagged = list.filter((r) => r.flags.some((f) => f[0] === 'bad')).length;
   const head = COLS.map(([key, label, n]) => `<th class="${n ? 'n' : ''}"><a href="#" data-sort="${key}">${esc(label)}${k === key ? (dir > 0 ? ' ▲' : ' ▼') : ''}</a></th>`).join('');
   const body = list.map((r) => {

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TUCC Market Watcher
 // @namespace    eaglewing.torn.tucc.market
-// @version      1.0.0
+// @version      1.0.1
 // @description  Watch item market and stock prices against your target prices and get a TUCC alert when one hits. Read-only: buying and selling stay manual. API only (Public key).
 // @author       Eaglewing [571041]
 // @match        https://www.torn.com/*
@@ -42,10 +42,8 @@ async function items() {
   return catalogue;
 }
 async function stocks() {
-  const j = await tucc.api('/torn/', { selections: 'stocks' }, { ttl: 60 });
-  const raw = j.stocks || {};
-  stockList = (Array.isArray(raw) ? raw : Object.entries(raw).map(([id, s]) => Object.assign({ stock_id: Number(id) }, s)))
-    .map((s) => ({ id: Number(s.stock_id || s.id), name: s.name, acr: String(s.acronym || '').toUpperCase(), price: Number(s.current_price) || 0 }));
+  const j = await tucc.api('/v2/torn/stocks', {}, { ttl: 60 });
+  stockList = (j.stocks || []).map((s) => ({ id: Number(s.id), name: s.name, acr: String(s.acronym || '').toUpperCase(), price: Number(s.market && s.market.price) || 0 }));
   return stockList;
 }
 const hit = (wch, price) => price > 0 && (wch.dir === 'above' ? price >= wch.target : price <= wch.target);

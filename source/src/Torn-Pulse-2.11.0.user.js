@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Pulse — Advisor & Alerts
 // @namespace    eaglewing91.torn.pulse
-// @version      2.11.0
+// @version      2.11.1
 // @description  One panel for your Torn day: notifications for cooldowns, full bars, happy resets and unused refills, plus gym-aware training advice (gains formula, specialist gyms, happy jumps), a daily checklist, progress tracking and stock dividends. Uses only the official Torn API.
 // @author       Eaglewing [571041]
 // @match        https://www.torn.com/*
@@ -40,14 +40,11 @@
     'use strict';
 
     // =================================================================== config
-    const API_USER = 'https://api.torn.com/user/';
-    const API_TORN = 'https://api.torn.com/torn/';
     const API_V2 = 'https://api.torn.com/v2/';
     const SEL_FAST = ['bars', 'cooldowns', 'refills'];                                // Minimal, every minute
-    const SEL_SLOW_MIN = ['profile', 'missions', 'education', 'gym', 'perks'];         // Minimal, every 5 min
-    const SEL_SLOW_LTD = ['money', 'battlestats', 'networth', 'stocks', 'personalstats']; // Limited, every 5 min
+    const SEL_SLOW_MIN = ['profile', 'faction', 'missions', 'education', 'gym', 'perks']; // Minimal, every 5 min
+    const SEL_SLOW_LTD = ['money', 'battlestats', 'networth', 'stocks']; // Limited, every 5 min
     const SEL_TORN = ['stocks', 'items', 'gyms', 'education', 'bank'];                 // Public, every 6 h
-    const API_MARKET = 'https://api.torn.com/market/';
 
     const TICK_MS = 30 * 1000;
     const FAST_MS = 60 * 1000;
@@ -512,7 +509,7 @@
         return key;
     }
 
-    const v1Url = (base, sel, key) => `${base}?selections=${sel.join(',')}&key=${encodeURIComponent(key)}&comment=TornPulse`;
+    const v2Url = (res, sel, key) => `${API_V2}${res}?selections=${sel.join(',')}&key=${encodeURIComponent(key)}&comment=TornPulse`;
 
     async function fetchUser(wantSlow) {
         const key = canCall(K.lock);
@@ -524,16 +521,21 @@
             sel.push(...SEL_SLOW_MIN);
             if (tier !== 'minimal') sel.push(...SEL_SLOW_LTD);
         }
-        let res = await apiGet(v1Url(API_USER, sel, key));
+        let res = await apiGet(v2Url('user', sel, key));
         if (res && res.err && res.err.code === 16 && wantSlow && tier !== 'minimal') {
             tier = 'minimal'; // Minimal key: carry on without the Limited selections
             sel = SEL_FAST.concat(SEL_SLOW_MIN);
-            res = await apiGet(v1Url(API_USER, sel, key));
+            res = await apiGet(v2Url('user', sel, key));
         } else if (wantSlow && tier !== 'minimal') {
             tier = 'limited';
         }
         if (!res) return null;
         if (res.err) { handleApiError(res.err); return null; }
+        if (wantSlow && tier === 'limited') {
+            // Personal stats need their own call on v2; if it fails, the last known numbers stay.
+            const ps = await apiGet(`${API_V2}user/personalstats?stat=xantaken,exttaken&key=${encodeURIComponent(key)}&comment=TornPulse`);
+            if (ps && ps.data) res.data.personalstats = ps.data.personalstats;
+        }
         const d = normalize(res.data, prev, wantSlow, tier);
         GM_setValue(K.data, d);
         setStatus({ error: null, keyBad: false, backoffUntil: 0 });
@@ -543,12 +545,12 @@
 
     async function fetchTorn(force) {
         const cached = GM_getValue(K.torn, null);
-        if (!force && cached && cached.boosters && Date.now() - cached.fetchedAt < TORN_MS) return cached;
+        if (!force && cached && cached.v === 2 && cached.boosters && Date.now() - cached.fetchedAt < TORN_MS) return cached;
         // If the last attempt failed, wait 10 minutes before trying again rather than retrying every tick
         if (!force && Date.now() - (GM_getValue(K.tornFail, 0) || 0) < 10 * 60000) return cached;
         const key = canCall(K.tornLock);
         if (!key) return cached;
-        const res = await apiGet(v1Url(API_TORN, SEL_TORN, key));
+        const res = await apiGet(v2Url('torn', SEL_TORN, key));
         if (!res || res.err) {
             GM_setValue(K.tornFail, Date.now());
             if (res && res.err) handleApiError(res.err);
@@ -558,33 +560,39 @@
         const r = res.data;
         const items = [];
         const boosters = [];
-        for (const it of Object.values(r.items || {})) {
+        for (const it of r.items || []) {
             if (!it || !it.name) continue;
-            if (it.market_value) items.push({ n: it.name.toLowerCase(), v: num(it.market_value) });
+            const mv = num(it.value && it.value.market_price);
+            if (mv) items.push({ n: it.name.toLowerCase(), v: mv });
             const b = parseHappyItem(it);
             if (b) boosters.push(b);
         }
         items.sort((a, b) => b.n.length - a.n.length);
         const stocks = parseStocks(r.stocks);
         const gyms = {};
-        for (const [k, g] of Object.entries(r.gyms || {})) {
+        const mods = (g) => (g && g.modifiers) || {};
+        // Dots run 0-10. If Torn sends them x10 (as it did on v1), scale the whole table down.
+        const scale = Math.max(0, ...(r.gyms || []).flatMap((g) => Object.values(mods(g)).map(num))) > 10 ? 10 : 1;
+        for (const g of r.gyms || []) {
             if (!g) continue;
-            const dots = (v) => (Number.isFinite(+v) && +v > 0 ? +v / 10 : 0); // API stores dots x10
-            gyms[k] = { name: g.name || '', e: int(g.energy), str: dots(g.strength), spd: dots(g.speed), def: dots(g.defense), dex: dots(g.dexterity) };
+            const m = mods(g), dots = (v) => (num(v) > 0 ? num(v) / scale : 0);
+            gyms[g.id] = { name: g.name || '', e: int(g.energy_cost), str: dots(m.strength), spd: dots(m.speed), def: dots(m.defense), dex: dots(m.dexterity) };
         }
         const bank = {};
-        for (const [k, v] of Object.entries(r.bank || {})) if (Number.isFinite(parseFloat(v))) bank[k] = parseFloat(v);
-        const out = { fetchedAt: Date.now(), stocksAt: Date.now(), stocks, items, boosters, gyms, eduIds: Object.keys(r.education || {}).map(Number), bank };
+        const TERM = { 7: '1w', 14: '2w', 30: '1m', 60: '2m', 90: '3m' };
+        for (const b of r.bank || []) if (b && Number.isFinite(+b.rate)) bank[TERM[b.days] || `${b.days} days`] = +b.rate;
+        const eduIds = (r.education || []).flatMap((c) => (c.courses || []).map((x) => Number(x.id)));
+        const out = { v: 2, fetchedAt: Date.now(), stocksAt: Date.now(), stocks, items, boosters, gyms, eduIds, bank };
         GM_setValue(K.torn, out);
         return out;
     }
 
     function parseStocks(raw) {
         const stocks = [];
-        for (const [k, s] of Object.entries(raw || {})) {
-            if (!s || !s.benefit) continue;
-            stocks.push({ id: int(s.stock_id) || int(k), name: s.name, acr: s.acronym, price: num(s.current_price),
-                req: int(s.benefit.requirement), freq: int(s.benefit.frequency) || 7, desc: String(s.benefit.description || '') });
+        for (const s of raw || []) {
+            if (!s || !s.bonus) continue;
+            stocks.push({ id: int(s.id), name: s.name, acr: s.acronym, price: num(s.market && s.market.price), noPay: !!s.bonus.passive,
+                req: int(s.bonus.requirement), freq: int(s.bonus.frequency) || 7, desc: String(s.bonus.description || '') });
         }
         return stocks;
     }
@@ -600,7 +608,7 @@
         if (!force && Date.now() - Math.max(torn.stocksAt || torn.fetchedAt, torn.stocksTry || 0) < every) return torn;
         const key = canCall(K.stocksLock);
         if (!key) return torn;
-        const res = await apiGet(v1Url(API_TORN, ['stocks'], key));
+        const res = await apiGet(v2Url('torn', ['stocks'], key));
         const latest = GM_getValue(K.torn, null) || torn;
         latest.stocksTry = Date.now(); // never retry faster than the normal interval, even after a failure
         if (!res || res.err || !parseStocks(res.data && res.data.stocks).length) {
@@ -638,7 +646,7 @@
         let cdMin = kind === 'candy' ? 30 : 360;
         const c = text.match(/booster cool-?down by ([\d.]+)\s*(minute|hour)/i);
         if (c) cdMin = parseFloat(c[1]) * (/hour/i.test(c[2]) ? 60 : 1);
-        return { name, kind, happy, cdMin, price: num(it.market_value) };
+        return { name, kind, happy, cdMin, price: num(it.value && it.value.market_price) };
     }
 
     // Your own balance held in the faction (v2 user/money). Only fetched while the option is on.
@@ -685,7 +693,7 @@
         return out;
     }
 
-    // Points price: cheapest listing on the points market (v1 market endpoint), every 6 hours
+    // Points price: cheapest listing on the points market (v2 market endpoint), every 6 hours
     async function fetchPointPrice(force) {
         const d = GM_getValue(K.data, null);
         if (!d || d.tier !== 'limited' || !d.u || !(d.u.points > 0)) return null;
@@ -694,13 +702,13 @@
         if (!force && cached && Date.now() - cached.fetchedAt < wait) return cached;
         const key = canCall(K.pointLock);
         if (!key) return cached;
-        const res = await apiGet(v1Url(API_MARKET, ['pointsmarket'], key));
+        const res = await apiGet(`${API_V2}market/pointsmarket?key=${encodeURIComponent(key)}&comment=TornPulse`);
         if (!res || res.err) {
             if (res && res.err && FATAL_CODES.includes(res.err.code)) handleApiError(res.err);
             GM_setValue(K.pointPrice, { fetchedAt: Date.now(), price: (cached && cached.price) || 0 });
             return cached;
         }
-        const costs = Object.values(res.data.pointsmarket || {}).map((x) => num(x && x.cost)).filter((x) => x > 0);
+        const costs = (res.data.pointsmarket || []).map((x) => num(x && x.cost)).filter((x) => x > 0);
         const out = { fetchedAt: Date.now(), price: costs.length ? Math.min(...costs) : (cached && cached.price) || 0 };
         GM_setValue(K.pointPrice, out);
         return out;
@@ -755,17 +763,18 @@
     }
 
     // ============================================================ normalising
+    // Every perk line from v2's groups, or only the named groups.
+    const perkList = (p, groups) => (groups || Object.keys(p || {})).flatMap((k) => (p && Array.isArray(p[k]) ? p[k] : []));
+
+    // Turns one API v2 'user' answer into the small record Pulse keeps.
     function normalize(r, prev, slow, tier) {
         const now = Date.now();
         const p = prev || {};
         const d = { fetchedAt: now, slowAt: slow ? now : (p.slowAt || 0), tier: slow ? tier : (p.tier || 'unknown'), u: Object.assign({}, p.u || {}) };
         const u = d.u;
 
-        const bar = (b) => (b ? { cur: int(b.current), max: int(b.maximum) || 1, fullAt: int(b.fulltime) > 0 ? now + int(b.fulltime) * 1000 : 0 } : null);
-        u.energy = bar(r.energy) || u.energy;
-        u.nerve = bar(r.nerve) || u.nerve;
-        u.happy = bar(r.happy) || u.happy;
-        u.life = bar(r.life) || u.life;
+        const bar = (b) => (b ? { cur: int(b.current), max: int(b.maximum) || 1, fullAt: int(b.full_time) > 0 ? now + int(b.full_time) * 1000 : 0 } : null);
+        for (const b of ['energy', 'nerve', 'happy', 'life']) u[b] = bar(r.bars && r.bars[b]) || u[b];
 
         if (r.cooldowns) {
             const prevCd = (p.u && p.u.cd) || {};
@@ -777,61 +786,66 @@
             }
         }
         if (r.refills) {
-            const f = r.refills;
-            const used = (a, b) => !!(typeof f[a] !== 'undefined' ? f[a] : f[b]);
-            u.refills = { day: tornDay(now), energy: used('energy_refill_used', 'energy'), nerve: used('nerve_refill_used', 'nerve') };
+            u.refills = { day: tornDay(now), energy: !!r.refills.energy, nerve: !!r.refills.nerve };   // true = used today
         }
 
         if (slow) {
-            if (r.name !== undefined) {
-                u.name = r.name; u.level = int(r.level) || 1; u.id = int(r.player_id);
-                u.factionId = int(r.faction && r.faction.faction_id);
+            const pr = r.profile;
+            if (pr) {
+                u.name = pr.name; u.level = int(pr.level) || 1; u.id = int(pr.id);
+                u.factionId = int(pr.faction_id) || int(r.faction && r.faction.id);
             }
-            if (r.missions && typeof r.missions === 'object') {
+            if (r.missions) {
                 let accepted = 0, available = 0;
-                for (const list of Object.values(r.missions)) {
-                    for (const m of (Array.isArray(list) ? list : Object.values(list || {}))) {
+                for (const g of r.missions.givers || []) {
+                    for (const m of g.contracts || []) {
                         const s = String((m && m.status) || '').toLowerCase();
                         if (s === 'accepted') accepted++;
-                        else if (s === 'available' || s === 'not accepted') available++;
+                        else if (s === 'available') available++;
                     }
                 }
                 u.missions = { accepted, available };
             }
-            if ('education_current' in r) {
-                u.edu = { current: int(r.education_current), endsAt: int(r.education_timeleft) > 0 ? now + int(r.education_timeleft) * 1000 : 0,
-                    completed: Array.isArray(r.education_completed) ? r.education_completed.map(Number) : [] };
+            if (r.education) {
+                const c = r.education.current;
+                u.edu = { current: int(c && c.id), endsAt: int(c && c.until) * 1000, completed: (r.education.complete || []).map(Number) };
             }
-            if ('active_gym' in r) u.gymId = int(r.active_gym);
-            const perkLists = ['faction_perks', 'job_perks', 'property_perks', 'education_perks', 'enhancer_perks', 'book_perks', 'stock_perks', 'merit_perks', 'company_perks'];
-            if (perkLists.some((k) => Array.isArray(r[k]))) u.perks = perkLists.flatMap((k) => (Array.isArray(r[k]) ? r[k] : []));
+            if (r.gym) u.gymId = int(r.gym.id);
+            if (r.perks) u.perks = perkList(r.perks);
 
             if (tier === 'limited') {
-                if ('money_onhand' in r) {
-                    const cb = r.city_bank || {};
-                    u.wallet = num(r.money_onhand);
-                    u.vault = num(r.vault_amount);
-                    u.points = int(r.points);
-                    u.cayman = num(r.cayman_bank);
-                    u.bank = { amount: num(cb.amount), endsAt: int(cb.time_left) > 0 ? now + int(cb.time_left) * 1000 : 0 };
+                const mo = r.money;
+                if (mo) {
+                    const cb = mo.city_bank || {}, ends = int(cb.until) * 1000;
+                    u.wallet = num(mo.wallet);
+                    u.vault = num(mo.vault);
+                    u.points = int(mo.points);
+                    u.cayman = num(mo.cayman_bank);
+                    u.bank = { amount: num(cb.amount), endsAt: ends > now ? ends : 0 };
                 }
-                if ('strength' in r) {
-                    const s = { str: num(r.strength), def: num(r.defense), spd: num(r.speed), dex: num(r.dexterity) };
-                    s.total = num(r.total) || (s.str + s.def + s.spd + s.dex);
+                if (r.battlestats) {
+                    const v = (k) => num(r.battlestats[k] && r.battlestats[k].value);
+                    const s = { str: v('strength'), def: v('defense'), spd: v('speed'), dex: v('dexterity') };
+                    s.total = s.str + s.def + s.spd + s.dex;
                     u.stats = s;
                 }
                 if (r.networth) u.networth = num(r.networth.total);
-                if (r.stocks && typeof r.stocks === 'object') {
+                if (Array.isArray(r.stocks)) {
                     u.owned = {}; u.dividends = [];
-                    for (const [k, s] of Object.entries(r.stocks)) {
+                    // v2 marks passive perks the same way as payouts, so only stocks that pay out count as a dividend.
+                    const pays = new Set((((GM_getValue(K.torn, null) || {}).stocks) || []).filter((s) => s.noPay === false).map((s) => s.id));
+                    for (const s of r.stocks) {
                         if (!s) continue;
-                        const id = int(s.stock_id) || int(k);
-                        u.owned[id] = { shares: num(s.total_shares), block: !!(s.benefit || s.dividend) };
-                        if (s.dividend && s.dividend.ready) u.dividends.push(id);
+                        const id = int(s.id), b = s.bonus || {}, block = int(b.increment) > 0;
+                        u.owned[id] = { shares: num(s.shares), block };
+                        if (block && b.available && pays.has(id)) u.dividends.push(id);
                     }
                 }
-                const ps = r.personalstats;
-                if (ps && ('xantaken' in ps || 'exttaken' in ps)) u.drugsTaken = { xan: int(ps.xantaken), ecs: int(ps.exttaken) };
+                if (Array.isArray(r.personalstats)) {
+                    const ps = {};
+                    for (const s of r.personalstats) if (s) ps[s.name] = int(s.value);
+                    if ('xantaken' in ps || 'exttaken' in ps) u.drugsTaken = { xan: ps.xantaken || 0, ecs: ps.exttaken || 0 };
+                }
             } else {
                 for (const f of ['wallet', 'vault', 'points', 'cayman', 'bank', 'stats', 'networth', 'owned', 'dividends', 'drugsTaken']) delete u[f];
             }
@@ -990,14 +1004,15 @@
         await sleep(600); // let Torn finish saving the train
         const key = canCall(K.calibLock);
         if (!key) return;
-        const res = await apiGet(v1Url(API_USER, ['battlestats', 'bars', 'gym', 'perks'], key));
+        const res = await apiGet(v2Url('user', ['battlestats', 'bars', 'gym', 'perks'], key));
         if (!res) return;
         if (res.err) { if (res.err.code !== 16) handleApiError(res.err); return; }
-        const r = res.data;
-        const after = num(r[STAT_FIELD[stat]]);
+        const r = Object.assign({}, res.data.bars);
+        const bs = res.data.battlestats || {}, statNow = (k) => num(bs[STAT_FIELD[k]] && bs[STAT_FIELD[k]].value);
+        const after = statNow(stat);
         if (!after || !r.happy || !r.energy) return;
         const u = prev.u;
-        const gym = currentGym({ gymId: int(r.active_gym) || u.gymId }, GM_getValue(K.torn, null));
+        const gym = currentGym({ gymId: int(res.data.gym && res.data.gym.id) || u.gymId }, GM_getValue(K.torn, null));
         if (!gym || !gym.e || !gym[stat]) return;
 
         // How many trains? Prefer the number in Torn's message, else the energy that was spent.
@@ -1007,7 +1022,7 @@
 
         const before = after - gain;
         const happyBefore = int(r.happy.current) + HAPPY_LOSS_PER_E * gym.e * trains;
-        const perkMult = gymMultipliers(['faction_perks', 'job_perks', 'property_perks', 'education_perks', 'enhancer_perks', 'book_perks', 'company_perks'].flatMap((k) => (Array.isArray(r[k]) ? r[k] : [])));
+        const perkMult = gymMultipliers(perkList(res.data.perks, ['faction', 'job', 'property', 'education', 'enhancer', 'book']));
         const predicted = simulate(stat, before, happyBefore, gym, trains * gym.e, perkMult[stat]).total;
         if (!(predicted > 0)) return;
         checkAndLearn(stat, gain, predicted, { gymName: gym.name, perkMult: perkMult[stat], trains, trainsGuessed: !msgTrains });
@@ -1016,14 +1031,14 @@
         const d = GM_getValue(K.data, null);
         if (d && d.u) {
             const now = Date.now();
-            const bar = (b) => ({ cur: int(b.current), max: int(b.maximum) || 1, fullAt: int(b.fulltime) > 0 ? now + int(b.fulltime) * 1000 : 0 });
+            const bar = (b) => ({ cur: int(b.current), max: int(b.maximum) || 1, fullAt: int(b.full_time) > 0 ? now + int(b.full_time) * 1000 : 0 });
             d.u.energy = bar(r.energy); d.u.happy = bar(r.happy);
             if (r.nerve) d.u.nerve = bar(r.nerve);
             if (d.u.stats) {
-                for (const k of Object.keys(STAT_FIELD)) if (STAT_FIELD[k] in r) d.u.stats[k] = num(r[STAT_FIELD[k]]);
+                for (const k of Object.keys(STAT_FIELD)) if (bs[STAT_FIELD[k]]) d.u.stats[k] = statNow(k);
                 d.u.stats.total = d.u.stats.str + d.u.stats.def + d.u.stats.spd + d.u.stats.dex;
             }
-            d.u.gymId = int(r.active_gym) || d.u.gymId;
+            d.u.gymId = int(res.data.gym && res.data.gym.id) || d.u.gymId;
             d.fetchedAt = now;
             GM_setValue(K.data, d);
         }

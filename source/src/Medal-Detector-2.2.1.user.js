@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Medal Detector
 // @namespace    eaglewing91.torn.medaldetector
-// @version      2.2.1
+// @version      2.2.2
 // @description  Track every Torn honour and medal, see your next award for each stat, and set daily goals towards them. Uses only the official Torn API.
 // @author       Eaglewing [571041]
 // @license      MIT
@@ -27,7 +27,7 @@
 
 /*
  * COMPLIANCE NOTES (Torn scripting rules)
- * - Every network request goes to api.torn.com: one user call per refresh (personalstats, profile,
+ * - Every network request goes to api.torn.com: two user calls per refresh (personalstats, profile,
  *   honors, medals, battlestats, workstats, education, perks), torn -> honors, medals once a day, and
  *   Torn's own progress for every award (API v2 user/medals and user/honors, one call per category,
  *   25 calls spaced out, at most every 6 hours or when you press "Check again"; key sent in the header).
@@ -46,7 +46,7 @@
   'use strict';
 
   /* ------------------------------------------------------------------ */
-  /*  Stat catalogue (v1 personalstats keys)                             */
+  /*  Stat catalogue (short stat names; PS_PATH below maps each to API v2)                             */
   /* ------------------------------------------------------------------ */
   const STATS = [
     // group, key, label, link, divisor (for display units)
@@ -483,59 +483,79 @@
   /* ------------------------------------------------------------------ */
   /*  API (api.torn.com only)                                            */
   /* ------------------------------------------------------------------ */
-  function apiGet(params, section = 'user') {
-    const key = getKey();
-    if (!key) return Promise.reject(new Error('No API key set'));
-    const qs = new URLSearchParams({ ...params, key, comment: 'MedalDetector' }).toString();
-    return new Promise((resolve, reject) => {
-      GM_xmlhttpRequest({
-        method: 'GET',
-        url: `${API_ROOT}${section}/?${qs}`,
-        timeout: 15000,
-        onload: (r) => {
-          try {
-            const d = JSON.parse(r.responseText);
-            if (d.error) {
-              const msg = { 2: 'That API key is incorrect. Check it in Settings.', 16: "Your key's access level is too low. Medal Detector needs a Limited key.", 13: 'That key is paused or inactive.', 10: 'That key belongs to a player in federal jail.' }[d.error.code];
-              reject(new Error(msg || `API error ${d.error.code}: ${d.error.error}`));
-            }
-            else resolve(d);
-          } catch (e) { reject(new Error('Bad API response')); }
-        },
-        onerror: () => reject(new Error('Network error')),
-        ontimeout: () => reject(new Error('API timed out')),
-      });
-    });
-  }
+  const idList = (v) => (Array.isArray(v) ? v.map((x) => Number(x && x.id)).filter((n) => !isNaN(n)) : []);
 
-  // Accepts both id lists ([1, 2]) and object lists ([{id: 1}, ...]).
-  const idList = (v) => (Array.isArray(v) ? v.map((x) => Number(x && typeof x === 'object' ? x.id : x)).filter((n) => !isNaN(n)) : []);
+  // Where API v2 keeps each personal stat: our short name -> path inside 'personalstats'.
+  const PS_PATH = {
+    attackswon: 'attacking.attacks.won', attacksdraw: 'attacking.attacks.stalemate', attacksassisted: 'attacking.attacks.assist',
+    attacksstealthed: 'attacking.attacks.stealth', defendswon: 'attacking.defends.won', unarmoredwon: 'attacking.unarmored_wins',
+    yourunaway: 'attacking.escapes.player', theyrunaway: 'attacking.escapes.foes', bestkillstreak: 'attacking.killstreak.best',
+    attackhits: 'attacking.hits.success', attackcriticalhits: 'attacking.hits.critical', onehitkills: 'attacking.hits.one_hit_kills',
+    attackdamage: 'attacking.damage.total', bestdamage: 'attacking.damage.best', roundsfired: 'attacking.ammunition.total',
+    specialammoused: 'attacking.ammunition.special', hollowammoused: 'attacking.ammunition.hollow_point',
+    tracerammoused: 'attacking.ammunition.tracer', piercingammoused: 'attacking.ammunition.piercing',
+    incendiaryammoused: 'attacking.ammunition.incendiary', respectforfaction: 'attacking.faction.respect', retals: 'attacking.faction.retaliations',
+    rankedwarhits: 'attacking.faction.ranked_war_hits', jobpointsused: 'jobs.job_points_used', auctionswon: 'trading.items.auctions.won',
+    pointssold: 'trading.points.sold', bazaarcustomers: 'trading.bazaar.customers', jailed: 'jail.times_jailed', peoplebusted: 'jail.busts.success',
+    peoplebought: 'jail.bails.amount', hospital: 'hospital.times_hospitalized', medicalitemsused: 'hospital.medical_items_used',
+    bloodwithdrawn: 'hospital.blood_withdrawn', revives: 'hospital.reviving.revives', heahits: 'finishing_hits.heavy_artillery',
+    machits: 'finishing_hits.machine_guns', rifhits: 'finishing_hits.rifles', smghits: 'finishing_hits.sub_machine_guns',
+    shohits: 'finishing_hits.shotguns', pishits: 'finishing_hits.pistols', grehits: 'finishing_hits.temporary', piehits: 'finishing_hits.piercing',
+    slahits: 'finishing_hits.slashing', axehits: 'finishing_hits.clubbing', chahits: 'finishing_hits.mechanical',
+    h2hhits: 'finishing_hits.hand_to_hand', criminaloffenses: 'crimes.offenses.total', theft: 'crimes.offenses.theft', fraud: 'crimes.offenses.fraud',
+    cybercrime: 'crimes.offenses.cybercrime', organisedcrimes: 'crimes.offenses.organized_crimes', bountiescollected: 'bounties.collected.amount',
+    totalbountyreward: 'bounties.collected.value', stockpayouts: 'investments.stocks.payouts', cityfinds: 'items.found.city',
+    dumpfinds: 'items.found.dump', itemsdumped: 'items.trashed', booksread: 'items.used.books', boostersused: 'items.used.boosters',
+    candyused: 'items.used.candy', alcoholused: 'items.used.alcohol', energydrinkused: 'items.used.energy_drinks',
+    statenhancersused: 'items.used.stat_enhancers', virusescoded: 'items.viruses_coded', traveltimes: 'travel.total', traveltime: 'travel.time_spent',
+    itemsboughtabroad: 'travel.items_bought', attackswonabroad: 'travel.attacks_won', argtravel: 'travel.argentina', cantravel: 'travel.canada',
+    caytravel: 'travel.cayman_islands', chitravel: 'travel.china', dubtravel: 'travel.united_arab_emirates', hawtravel: 'travel.hawaii',
+    japtravel: 'travel.japan', lontravel: 'travel.united_kingdom', mextravel: 'travel.mexico', soutravel: 'travel.south_africa',
+    switravel: 'travel.switzerland', drugsused: 'drugs.total', cantaken: 'drugs.cannabis', exttaken: 'drugs.ecstasy', kettaken: 'drugs.ketamine',
+    lsdtaken: 'drugs.lsd', opitaken: 'drugs.opium', pcptaken: 'drugs.pcp', shrtaken: 'drugs.shrooms', spetaken: 'drugs.speed',
+    victaken: 'drugs.vicodin', xantaken: 'drugs.xanax', overdosed: 'drugs.overdoses', missionscompleted: 'missions.missions',
+    contractscompleted: 'missions.contracts.total', missioncreditsearned: 'missions.credits', racingskill: 'racing.skill',
+    racingpointsearned: 'racing.points', racesentered: 'racing.races.entered', raceswon: 'racing.races.won', networth: 'networth.total',
+    useractivity: 'other.activity.time', activestreak: 'other.activity.streak.current', bestactivestreak: 'other.activity.streak.best',
+    refills: 'other.refills.energy', nerverefills: 'other.refills.nerve', tokenrefills: 'other.refills.token', daysbeendonator: 'other.donator_days',
+  };
+  // v2's name for a stat in history requests, where it differs from ours.
+  const HIST_NAME = {
+    axehits: 'clubbinghits', chahits: 'mechanicalhits', grehits: 'temphits', heahits: 'heavyhits', machits: 'machinehits', piehits: 'piercinghits',
+    pishits: 'pistolhits', rifhits: 'riflehits', shohits: 'shotgunhits', slahits: 'slashinghits', traveltime: 'timespenttraveling',
+    dubtravel: 'uaetravel', lontravel: 'uktravel', soutravel: 'satravel', useractivity: 'timeplayed', organisedcrimes: 'organizedcrimes',
+  };
+  const dig = (o, path) => path.split('.').reduce((v, k) => (v == null ? undefined : v[k]), o);
+  const flatStats = (ps) => {
+    const out = {};
+    for (const [k, path] of Object.entries(PS_PATH)) { const v = dig(ps, path); if (typeof v === 'number') out[k] = v; }
+    // Accounts still on the old crimes keep their totals one level up.
+    const c = (ps && ps.crimes) || {};
+    if (!c.offenses) for (const [k, p] of [['criminaloffenses', 'total'], ['theft', 'theft'], ['fraud', 'fraud'], ['cybercrime', 'computer'], ['organisedcrimes', 'organized_crimes']]) if (typeof c[p] === 'number') out[k] = c[p];
+    return out;
+  };
 
-  // Everything the script needs from your account, in ONE call (needs a Limited key).
-  const USER_SELECTIONS = 'personalstats,profile,honors,medals,battlestats,workstats,education,perks';
+  // Everything the script needs from your account, in two calls (needs a Limited key).
+  const USER_SELECTIONS = 'profile,faction,honors,medals,battlestats,workstats,education,perks';
 
   async function fetchCurrent() {
-    const d = await apiGet({ selections: USER_SELECTIONS });
-    const stats = Object.assign({}, d.personalstats || {});
-    const num = (v) => (typeof v === 'number' ? v : typeof v === 'string' && v !== '' && !isNaN(+v.replace(/,/g, '')) ? +v.replace(/,/g, '') : undefined);
-    const set = (k, v) => { const n = num(v); if (n !== undefined) stats[k] = n; };
-    // profile
-    set('__level', d.level);
-    set('__age', d.age);
-    if (d.faction && d.faction.faction_id) set('__factiondays', d.faction.days_in_faction);
-    if (d.married && d.married.spouse_id) set('__married', d.married.duration);
-    // battle stats, working stats, education, perks
-    set('__str', d.strength); set('__def', d.defense); set('__spd', d.speed); set('__dex', d.dexterity);
-    set('__manual', d.manual_labor); set('__intel', d.intelligence); set('__endu', d.endurance);
-    if (Array.isArray(d.education_completed)) stats.__edu = d.education_completed.length;
+    const [d, p] = await Promise.all([apiV2('user?selections=' + USER_SELECTIONS), apiV2('user/personalstats?cat=all')]);
+    const stats = flatStats(p.personalstats);
+    const set = (k, v) => { if (typeof v === 'number') stats[k] = v; };
+    const prof = d.profile || {}, bs = d.battlestats || {}, ws = d.workstats || {};
+    set('__level', prof.level);
+    set('__age', prof.age);
+    if (d.faction) set('__factiondays', d.faction.days_in_faction);
+    if (prof.spouse) set('__married', prof.spouse.days_married);
+    for (const [k, n] of [['__str', 'strength'], ['__def', 'defense'], ['__spd', 'speed'], ['__dex', 'dexterity']]) set(k, bs[n] && bs[n].value);
+    set('__manual', ws.manual_labor); set('__intel', ws.intelligence); set('__endu', ws.endurance);
+    if (d.education && Array.isArray(d.education.complete)) stats.__edu = d.education.complete.length;
     if (['__str', '__def', '__spd', '__dex'].every((k) => typeof stats[k] === 'number')) stats.__total = stats.__str + stats.__def + stats.__spd + stats.__dex;
     const work = ['__manual', '__intel', '__endu'].filter((k) => typeof stats[k] === 'number');
     if (work.length) stats.__workmax = Math.max(...work.map((k) => stats[k]));
-    const perkLists = Object.keys(d).filter((k) => /_perks$/.test(k) && Array.isArray(d[k]));
-    if (perkLists.length) stats.__perks = perkLists.reduce((t, k) => t + d[k].length, 0);
+    if (d.perks) stats.__perks = Object.values(d.perks).reduce((t, l) => t + (Array.isArray(l) ? l.length : 0), 0);
     // awards you own
-    const hasAwards = 'honors_awarded' in d || 'medals_awarded' in d || Array.isArray(d.honors) || Array.isArray(d.medals);
-    const awards = hasAwards ? { honors: idList(d.honors_awarded || d.honors), medals: idList(d.medals_awarded || d.medals) } : null;
+    const awards = Array.isArray(d.honors) || Array.isArray(d.medals) ? { honors: idList(d.honors), medals: idList(d.medals) } : null;
     if (awards) stats.__awards = awards.honors.length + awards.medals.length;
     // derived
     const WEAPON_HITS = ['axehits', 'chahits', 'grehits', 'h2hhits', 'heahits', 'machits', 'piehits', 'pishits', 'rifhits', 'shohits', 'slahits', 'smghits'];
@@ -545,23 +565,33 @@
   }
 
   // Full honour + medal list (names and descriptions), cached for a day.
-  function normCatalogue(obj) {
-    if (!obj) return [];
-    const arr = Array.isArray(obj) ? obj : Object.entries(obj).map(([id, v]) => Object.assign({ id }, v));
-    return arr.map((a) => ({
+  function normCatalogue(arr) {
+    return (arr || []).map((a) => ({
       id: Number(a.id),
       name: String(a.name || ''),
       desc: String(a.description || ''),
-      type: a.type && typeof a.type === 'object' ? String(a.type.name || '') : String(a.type == null ? '' : a.type),
+      type: String((a.type && a.type.title) || ''),
       circulation: typeof a.circulation === 'number' ? a.circulation : null,
     })).filter((a) => !isNaN(a.id) && a.desc);
+  }
+
+  // Torn sends honours in pages (20 unless asked for more), so keep asking until a page brings nothing new.
+  async function allHonors() {
+    const seen = new Map();
+    for (let page = 0; page < 20; page++) {
+      const list = (await apiV2(`torn/honors?limit=1000&offset=${seen.size}`)).honors || [];
+      const before = seen.size;
+      for (const h of list) if (h) seen.set(h.id, h);
+      if (seen.size === before || (list.length < 1000 && list.length % 10)) break;
+    }
+    return [...seen.values()];
   }
 
   async function ensureCatalogue(force) {
     const cat = store.get('mh_awards_cat', null);
     if (!force && cat && Date.now() - cat.fetched < DAY_MS && cat.honors.length + cat.medals.length > 0) return cat;
-    const d = await apiGet({ selections: 'honors,medals' }, 'torn');
-    const fresh = { fetched: Date.now(), honors: normCatalogue(d.honors), medals: normCatalogue(d.medals) };
+    const [honors, m] = await Promise.all([allHonors(), apiV2('torn/medals')]);
+    const fresh = { fetched: Date.now(), honors: normCatalogue(honors), medals: normCatalogue(m.medals) };
     store.set('mh_awards_cat', fresh);
     return fresh;
   }
@@ -585,7 +615,10 @@
         onload: (r) => {
           try {
             const d = JSON.parse(r.responseText);
-            if (d && d.error) { const e = new Error(d.error.code === 16 ? "Your key's access level is too low for award progress." : `API error ${d.error.code}: ${d.error.error}`); e.code = d.error.code; reject(e); }
+            if (d && d.error) {
+              const msg = { 2: 'That API key is incorrect. Check it in Settings.', 16: "Your key's access level is too low. Medal Detector needs a Limited key.", 13: 'That key is paused or inactive.', 10: 'That key belongs to a player in federal jail.' }[d.error.code];
+              const e = new Error(msg || `API error ${d.error.code}: ${d.error.error}`); e.code = d.error.code; reject(e);
+            }
             else resolve(d);
           } catch (e) { reject(new Error('Bad API response')); }
         },
@@ -637,9 +670,10 @@
     const out = {};
     for (let i = 0; i < keys.length; i += 10) {
       const chunk = keys.slice(i, i + 10);
-      const d = await apiGet({ selections: 'personalstats', stat: chunk.join(','), timestamp: String(Math.floor(ts / 1000)) });
-      const ps = d.personalstats || {};
-      for (const k of chunk) if (typeof ps[k] === 'number') out[k] = ps[k];
+      const d = await apiV2(`user/personalstats?stat=${chunk.map((k) => HIST_NAME[k] || k).join(',')}&timestamp=${Math.floor(ts / 1000)}`);
+      const got = {};
+      for (const s of d.personalstats || []) if (s && typeof s.value === 'number') got[s.name] = s.value;
+      for (const k of chunk) { const v = got[HIST_NAME[k] || k]; if (v !== undefined) out[k] = v; }
     }
     return out;
   }

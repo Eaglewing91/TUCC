@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Lockpick: Jail Bust HUD
 // @namespace    eaglewing.torn.lockpick
-// @version      1.4.9
+// @version      1.4.10
 // @description  A heads-up display for busting in Torn: odds on every prisoner, a heat gauge for your bust penalty, a bail cap, and one-press "Best Bust" / "Best Bail" buttons that stay within Torn's 1 click = 1 request rule.
 // @author       Eaglewing
 // @match        https://www.torn.com/*
@@ -51,7 +51,7 @@
   if (window.__lockpickHud) return;
   window.__lockpickHud = true;
 
-  const VERSION = '1.4.9';
+  const VERSION = '1.4.10';
 
   // ---------------------------------------------------------------------------
   // Model constants
@@ -374,28 +374,22 @@
   // ---------------------------------------------------------------------------
   let fetching = false, keyDead = false, resyncTimer = null;
 
-  async function api(selections, extra) {
+  async function api(path) {
     const key = apiKey();
     if (!key) throw Object.assign(new Error('No API key set'), { code: 0 });
     const ctl = new AbortController();
     const to = setTimeout(() => ctl.abort(), 10000);
     try {
-      const r = await fetch(`https://api.torn.com/user/?selections=${selections}${extra || ''}&key=${key}&comment=Lockpick`,
-        { signal: ctl.signal, cache: 'no-store' });
+      const r = await fetch(`https://api.torn.com/v2/user${path}&comment=Lockpick`,
+        { signal: ctl.signal, cache: 'no-store', headers: { Authorization: 'ApiKey ' + key } });
       const d = await r.json();
       if (d.error) throw Object.assign(new Error(d.error.error), { code: d.error.code });
       return d;
     } finally { clearTimeout(to); }
   }
 
-  function extractPerks(d) {
-    const out = [];
-    for (const k of Object.keys(d)) {
-      if (!/_perks$/.test(k) || !Array.isArray(d[k])) continue;
-      for (const p of d[k]) if (typeof p === 'string' && /bust|bail/i.test(p)) out.push(p);
-    }
-    return out;
-  }
+  const extractPerks = (perks) => Object.values(perks || {}).flatMap((l) => (Array.isArray(l) ? l : []))
+    .filter((p) => typeof p === 'string' && /bust|bail/i.test(p));
 
   async function sync({ minGap = JAIL_POLL_MS, forceProfile = false } = {}) {
     if (fetching || keyDead || !apiKey()) return;
@@ -407,13 +401,13 @@
       // Profile and bust log are separate requests: combining them can return a reply
       // without the log, which must never be read as "no busts".
       if (needProfile) {
-        const p = await api('basic,perks');
-        if (p.level) C.level = p.level;
-        C.perks = extractPerks(p);
+        const p = await api('?selections=basic,perks');
+        if (p.profile && p.profile.level) C.level = p.profile.level;
+        C.perks = extractPerks(p.perks);
         C.perksV = 2;
         C.lastProfileFetch = now;
       }
-      const d = await api('log', `&log=${LOG_BUST}`);
+      const d = await api(`/log?log=${LOG_BUST}&limit=100`);   // 100 is Torn's maximum; the default is only 20
       // A reply with no log field means "unknown", so keep the current heat instead of wiping it.
       // (An account with no busts returns an empty log, which is handled normally below.)
       if (!d || !('log' in d)) throw new Error('Torn returned no bust log; heat kept as it was');

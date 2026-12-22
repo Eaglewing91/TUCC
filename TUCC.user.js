@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Ultimate Command Centre [TUCC]
 // @namespace    eaglewing.torn.tucc
-// @version      0.16.22-tablet
+// @version      0.17.0-tablet
 // @description  One install for Eaglewing's Torn tools: Travel 2.Dough, Torn Pulse, Attack Hybrid Ultimate, RW Energy Guard, OC Command Centre, Recruiting Mastered, OpenMarket (Enhanced), Torn Spectrum, Medal Detector, Lockpick, Cash Desk, Item Pins, Ranked Notes, plus War Room, Crimes Analyst, Company Manager, Market Watcher, Big Al's Watch and Defib. One API engine (shared budget, shared responses, pause on API errors, key in a header), one alerts centre and one TUCC page, opened from its own row in Torn's Areas list. Each module can be switched off.
 // @author       Eaglewing [571041]
 // @match        https://www.torn.com/*
@@ -69,8 +69,7 @@
  *                        public community tools (faction OCs, company management and
  *                        recruiting); other: accessibility (Torn Spectrum), personal award goals (Medal Detector), notes on
  *                        ranked war items (Ranked Notes), your own Items page (Item Pins) and your own money (Cash Desk).
- * Key Storage & Sharing: Stored / Used only for automation (sent only to api.torn.com; header on v2, address on v1, which
- *                        Lockpick, Torn Pulse, Medal Detector, Company Manager and Market Watcher use).
+ * Key Storage & Sharing: Stored / Used only for automation (sent only to api.torn.com, in a request header; API v2 only).
  *                        Torn PDA: saved data and the key sit in the Torn page's storage inside the app (PDA has no
  *                        separate script storage). PDA's own key is used only if you press "Use Torn PDA key".
  * Key Access Level:      Per module. Limited covers every shared module; OC Command Centre's live overview and Defib's
@@ -108,7 +107,7 @@
 const TUCC = (() => {
   'use strict';
   const T_START = performance.now();                          // ms from the page starting to load until Tampermonkey ran TUCC
-  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || "0.16.22-tablet";
+  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || "0.17.0-tablet";
   const CORE = 'tucc_core:';
   const modules = [];
   const state = {}; // id -> { status, error, menus: [] }
@@ -296,7 +295,7 @@ const TUCC = (() => {
     return base;
   }
   function cacheKey(u, key) {
-    const q = [...u.searchParams.entries()].filter(([k]) => !['key', 'comment', 'timestamp', '_'].includes(k)).sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1]));
+    const q = [...u.searchParams.entries()].filter(([k]) => !['key', 'comment', '_'].includes(k) && !(k === 'timestamp' && !u.searchParams.has('stat'))).sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1]));
     return u.pathname + '?' + q.map(([k, v]) => k + '=' + v).join('&') + '#' + hash(key || '');
   }
   function cacheGet(k, modId) {
@@ -367,6 +366,7 @@ const TUCC = (() => {
     let sels = (u.searchParams.get('selections') || '').split(',').map((x) => x.trim()).filter(Boolean);
     if (v2) { if (tail.length > 1) return null; if (tail.length === 1) { if (sels.length) return null; sels = [tail[0]]; } }
     else if (tail.length) return null;
+    if (v2 && sels.includes('basic')) return null;   // v2 answers 'basic' and 'profile' under the same name, so they can't be combined
     if (!sels.length || sels.some((x) => NO_SHARE_SEL.test(x) || NO_SHARE.test('/' + x))) return null;
     if (v2 && res === 'torn' && LONG_SHARE.some(([re]) => re.test(u.pathname))) return null;   // static v2 lists keep their own long cache
     return { v2, res, id, sels, base: (v2 ? 'v2/' : 'v1/') + res + '/' + id + '#' + hash(keyUsed || '') };
@@ -1439,7 +1439,7 @@ const TUCC = (() => {
       <tr><th>Data Storage</th><td>Only locally: in your userscript manager, plus this browser's storage for a few modules: Attack Hybrid Ultimate (button layout, key binds, attack type), Cash Desk (your presets), Torn Spectrum (settings), OpenMarket (filter), Ranked Notes (notes), Item Pins (pins), TORN Auction Price Checker (settings, recent searches, window position) and OC Command Centre (join-audit history). Defib keeps your revive log (8 days) and your faction's incoming revive log (50 hours). Travel 2.Dough keeps 25 hours of price history and the pay from your last 60 hunts. OpenMarket keeps the item market listings your page loads in memory only, to label that page, and never saves them. TUCC keeps recent Torn API responses for seconds to an hour (shared responses), so modules and tabs don't ask twice. Each module keeps its own cache and settings (see each module's own ToS for details).${IS_PDA ? ` In Torn PDA, saved data and your key are kept in the Torn page\'s storage inside the app (PDA has no separate script storage), so other scripts you add to PDA could read them.` : ''}</td></tr>
       <tr><th>Data Sharing</th><td>Nobody. Your key and your Torn data are sent only to api.torn.com. Three modules read public data from community sites: Travel 2.Dough sends item IDs (nothing about you) to TornW3B for bazaar prices, OC Command Centre sends OC names and pass rates to tornprobability.com only if you turn on success chances, and TORN Auction Price Checker sends the item name, bonuses and quality you search for to its search service and TornW3B, only when you click.</td></tr>
       <tr><th>Purpose of Use</th><td>Competitive advantage: planning travel and hunting (Travel 2.Dough); attacking (Attack Hybrid Ultimate) and ranked war training (RW Energy Guard); ranked wars (War Room); training and daily progress (Torn Pulse); crimes (Crimes Analyst) and shoplifting alerts (Big Al's Watch); busting and bailing (Lockpick); reviving, revive clients and revive billing (Defib); item and stock prices (OpenMarket, Market Watcher, TORN Auction Price Checker). Public community tools: faction OC management (OC Command Centre), company management (Company Manager) and company recruiting (Recruiting Mastered). Other: accessibility colour layers (Torn Spectrum), personal award goals (Medal Detector), personal notes on ranked war items (Ranked Notes), organising your own Items page (Item Pins) and moving your own money (Cash Desk).</td></tr>
-      <tr><th>Key Storage &amp; Sharing</th><td>Stored / Used only for automation, sent only to api.torn.com: in a request header on every API v2 call. API v1 takes the key in the address; v1 is used by Lockpick (bust log, level and perks), Torn Pulse (most calls), Medal Detector, Company Manager (company data) and Market Watcher (stock prices).${pdaKey() || IS_PDA ? ` In Torn PDA, the key saved in the app is used only if you press &quot;Use Torn PDA key&quot;.` : ''}</td></tr>
+      <tr><th>Key Storage &amp; Sharing</th><td>Stored / Used only for automation, sent only to api.torn.com, in a request header. TUCC uses Torn API v2 only, so your key is never in a web address.${pdaKey() || IS_PDA ? ` In Torn PDA, the key saved in the app is used only if you press &quot;Use Torn PDA key&quot;.` : ''}</td></tr>
       <tr><th>Key Access Level</th><td>${modules.filter((m) => m.keyStore).map((m) => `${esc(m.short)}: ${esc(m.keyLevel)}`).join(' · ')}</td></tr>
       </tbody></table>
       ${ext.length ? `<div class="note"><b>Outside data, read-only, nothing about you or your key sent:</b> ${ext.join(' · ')}</div>` : ''}
@@ -9710,8 +9710,8 @@ tbody tr:last-child td { border-bottom:0; }
 
 });
 
-/* ===================== MODULE: Torn Pulse v2.11.0 (original script; TUCC changes listed in the build notes) ===================== */
-TUCC.register({"id": "pulse", "where": "every page", "launch": {"host": "torn-pulse-host", "hide": ".launch", "menu": "Open Torn Pulse", "embed": {"panel": ".drawer", "root": ".tp", "openClass": "open", "close": "[data-act=close]"}, "icon": "♥", "hint": "Advisor and alerts"}, "name": "Torn Pulse", "short": "Pulse", "runAt": "idle", "desc": "Advisor and alerts: cooldown, booster and medical alerts, unused refills before the Torn day ends, growth advice, and gym training with Baldr's, Hank's or a custom stat ratio (Steadfast and other perks included, specialist gyms guarded, only gyms you have unlocked).", "keyStore": "tp_apiKey", "keyReset": ["tp_status"], "seed": {"tp_intro": true}, "keyLevel": "Limited", "version": "2.11.0", "matches": ["https://www.torn.com/*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
+/* ===================== MODULE: Torn Pulse v2.11.1 (original script; TUCC changes listed in the build notes) ===================== */
+TUCC.register({"id": "pulse", "where": "every page", "launch": {"host": "torn-pulse-host", "hide": ".launch", "menu": "Open Torn Pulse", "embed": {"panel": ".drawer", "root": ".tp", "openClass": "open", "close": "[data-act=close]"}, "icon": "♥", "hint": "Advisor and alerts"}, "name": "Torn Pulse", "short": "Pulse", "runAt": "idle", "desc": "Advisor and alerts: cooldown, booster and medical alerts, unused refills before the Torn day ends, growth advice, and gym training with Baldr's, Hank's or a custom stat ratio (Steadfast and other perks included, specialist gyms guarded, only gyms you have unlocked).", "keyStore": "tp_apiKey", "keyReset": ["tp_status"], "seed": {"tp_intro": true}, "keyLevel": "Limited", "version": "2.11.1", "matches": ["https://www.torn.com/*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
 
 /*
  * Credits: the advice, checklist, progress and stock features are inspired by "Torn Growth Advisor"
@@ -9738,14 +9738,11 @@ TUCC.register({"id": "pulse", "where": "every page", "launch": {"host": "torn-pu
     'use strict';
 
     // =================================================================== config
-    const API_USER = 'https://api.torn.com/user/';
-    const API_TORN = 'https://api.torn.com/torn/';
     const API_V2 = 'https://api.torn.com/v2/';
     const SEL_FAST = ['bars', 'cooldowns', 'refills'];                                // Minimal, every minute
-    const SEL_SLOW_MIN = ['profile', 'missions', 'education', 'gym', 'perks'];         // Minimal, every 5 min
-    const SEL_SLOW_LTD = ['money', 'battlestats', 'networth', 'stocks', 'personalstats']; // Limited, every 5 min
+    const SEL_SLOW_MIN = ['profile', 'faction', 'missions', 'education', 'gym', 'perks']; // Minimal, every 5 min
+    const SEL_SLOW_LTD = ['money', 'battlestats', 'networth', 'stocks']; // Limited, every 5 min
     const SEL_TORN = ['stocks', 'items', 'gyms', 'education', 'bank'];                 // Public, every 6 h
-    const API_MARKET = 'https://api.torn.com/market/';
 
     const TICK_MS = 30 * 1000;
     const FAST_MS = 60 * 1000;
@@ -10210,7 +10207,7 @@ TUCC.register({"id": "pulse", "where": "every page", "launch": {"host": "torn-pu
         return key;
     }
 
-    const v1Url = (base, sel, key) => `${base}?selections=${sel.join(',')}&key=${encodeURIComponent(key)}&comment=TornPulse`;
+    const v2Url = (res, sel, key) => `${API_V2}${res}?selections=${sel.join(',')}&key=${encodeURIComponent(key)}&comment=TornPulse`;
 
     async function fetchUser(wantSlow) {
         const key = canCall(K.lock);
@@ -10222,16 +10219,21 @@ TUCC.register({"id": "pulse", "where": "every page", "launch": {"host": "torn-pu
             sel.push(...SEL_SLOW_MIN);
             if (tier !== 'minimal') sel.push(...SEL_SLOW_LTD);
         }
-        let res = await apiGet(v1Url(API_USER, sel, key));
+        let res = await apiGet(v2Url('user', sel, key));
         if (res && res.err && res.err.code === 16 && wantSlow && tier !== 'minimal') {
             tier = 'minimal'; // Minimal key: carry on without the Limited selections
             sel = SEL_FAST.concat(SEL_SLOW_MIN);
-            res = await apiGet(v1Url(API_USER, sel, key));
+            res = await apiGet(v2Url('user', sel, key));
         } else if (wantSlow && tier !== 'minimal') {
             tier = 'limited';
         }
         if (!res) return null;
         if (res.err) { handleApiError(res.err); return null; }
+        if (wantSlow && tier === 'limited') {
+            // Personal stats need their own call on v2; if it fails, the last known numbers stay.
+            const ps = await apiGet(`${API_V2}user/personalstats?stat=xantaken,exttaken&key=${encodeURIComponent(key)}&comment=TornPulse`);
+            if (ps && ps.data) res.data.personalstats = ps.data.personalstats;
+        }
         const d = normalize(res.data, prev, wantSlow, tier);
         GM_setValue(K.data, d);
         setStatus({ error: null, keyBad: false, backoffUntil: 0 });
@@ -10241,12 +10243,12 @@ TUCC.register({"id": "pulse", "where": "every page", "launch": {"host": "torn-pu
 
     async function fetchTorn(force) {
         const cached = GM_getValue(K.torn, null);
-        if (!force && cached && cached.boosters && Date.now() - cached.fetchedAt < TORN_MS) return cached;
+        if (!force && cached && cached.v === 2 && cached.boosters && Date.now() - cached.fetchedAt < TORN_MS) return cached;
         // If the last attempt failed, wait 10 minutes before trying again rather than retrying every tick
         if (!force && Date.now() - (GM_getValue(K.tornFail, 0) || 0) < 10 * 60000) return cached;
         const key = canCall(K.tornLock);
         if (!key) return cached;
-        const res = await apiGet(v1Url(API_TORN, SEL_TORN, key));
+        const res = await apiGet(v2Url('torn', SEL_TORN, key));
         if (!res || res.err) {
             GM_setValue(K.tornFail, Date.now());
             if (res && res.err) handleApiError(res.err);
@@ -10256,33 +10258,39 @@ TUCC.register({"id": "pulse", "where": "every page", "launch": {"host": "torn-pu
         const r = res.data;
         const items = [];
         const boosters = [];
-        for (const it of Object.values(r.items || {})) {
+        for (const it of r.items || []) {
             if (!it || !it.name) continue;
-            if (it.market_value) items.push({ n: it.name.toLowerCase(), v: num(it.market_value) });
+            const mv = num(it.value && it.value.market_price);
+            if (mv) items.push({ n: it.name.toLowerCase(), v: mv });
             const b = parseHappyItem(it);
             if (b) boosters.push(b);
         }
         items.sort((a, b) => b.n.length - a.n.length);
         const stocks = parseStocks(r.stocks);
         const gyms = {};
-        for (const [k, g] of Object.entries(r.gyms || {})) {
+        const mods = (g) => (g && g.modifiers) || {};
+        // Dots run 0-10. If Torn sends them x10 (as it did on v1), scale the whole table down.
+        const scale = Math.max(0, ...(r.gyms || []).flatMap((g) => Object.values(mods(g)).map(num))) > 10 ? 10 : 1;
+        for (const g of r.gyms || []) {
             if (!g) continue;
-            const dots = (v) => (Number.isFinite(+v) && +v > 0 ? +v / 10 : 0); // API stores dots x10
-            gyms[k] = { name: g.name || '', e: int(g.energy), str: dots(g.strength), spd: dots(g.speed), def: dots(g.defense), dex: dots(g.dexterity) };
+            const m = mods(g), dots = (v) => (num(v) > 0 ? num(v) / scale : 0);
+            gyms[g.id] = { name: g.name || '', e: int(g.energy_cost), str: dots(m.strength), spd: dots(m.speed), def: dots(m.defense), dex: dots(m.dexterity) };
         }
         const bank = {};
-        for (const [k, v] of Object.entries(r.bank || {})) if (Number.isFinite(parseFloat(v))) bank[k] = parseFloat(v);
-        const out = { fetchedAt: Date.now(), stocksAt: Date.now(), stocks, items, boosters, gyms, eduIds: Object.keys(r.education || {}).map(Number), bank };
+        const TERM = { 7: '1w', 14: '2w', 30: '1m', 60: '2m', 90: '3m' };
+        for (const b of r.bank || []) if (b && Number.isFinite(+b.rate)) bank[TERM[b.days] || `${b.days} days`] = +b.rate;
+        const eduIds = (r.education || []).flatMap((c) => (c.courses || []).map((x) => Number(x.id)));
+        const out = { v: 2, fetchedAt: Date.now(), stocksAt: Date.now(), stocks, items, boosters, gyms, eduIds, bank };
         GM_setValue(K.torn, out);
         return out;
     }
 
     function parseStocks(raw) {
         const stocks = [];
-        for (const [k, s] of Object.entries(raw || {})) {
-            if (!s || !s.benefit) continue;
-            stocks.push({ id: int(s.stock_id) || int(k), name: s.name, acr: s.acronym, price: num(s.current_price),
-                req: int(s.benefit.requirement), freq: int(s.benefit.frequency) || 7, desc: String(s.benefit.description || '') });
+        for (const s of raw || []) {
+            if (!s || !s.bonus) continue;
+            stocks.push({ id: int(s.id), name: s.name, acr: s.acronym, price: num(s.market && s.market.price), noPay: !!s.bonus.passive,
+                req: int(s.bonus.requirement), freq: int(s.bonus.frequency) || 7, desc: String(s.bonus.description || '') });
         }
         return stocks;
     }
@@ -10298,7 +10306,7 @@ TUCC.register({"id": "pulse", "where": "every page", "launch": {"host": "torn-pu
         if (!force && Date.now() - Math.max(torn.stocksAt || torn.fetchedAt, torn.stocksTry || 0) < every) return torn;
         const key = canCall(K.stocksLock);
         if (!key) return torn;
-        const res = await apiGet(v1Url(API_TORN, ['stocks'], key));
+        const res = await apiGet(v2Url('torn', ['stocks'], key));
         const latest = GM_getValue(K.torn, null) || torn;
         latest.stocksTry = Date.now(); // never retry faster than the normal interval, even after a failure
         if (!res || res.err || !parseStocks(res.data && res.data.stocks).length) {
@@ -10336,7 +10344,7 @@ TUCC.register({"id": "pulse", "where": "every page", "launch": {"host": "torn-pu
         let cdMin = kind === 'candy' ? 30 : 360;
         const c = text.match(/booster cool-?down by ([\d.]+)\s*(minute|hour)/i);
         if (c) cdMin = parseFloat(c[1]) * (/hour/i.test(c[2]) ? 60 : 1);
-        return { name, kind, happy, cdMin, price: num(it.market_value) };
+        return { name, kind, happy, cdMin, price: num(it.value && it.value.market_price) };
     }
 
     // Your own balance held in the faction (v2 user/money). Only fetched while the option is on.
@@ -10383,7 +10391,7 @@ TUCC.register({"id": "pulse", "where": "every page", "launch": {"host": "torn-pu
         return out;
     }
 
-    // Points price: cheapest listing on the points market (v1 market endpoint), every 6 hours
+    // Points price: cheapest listing on the points market (v2 market endpoint), every 6 hours
     async function fetchPointPrice(force) {
         const d = GM_getValue(K.data, null);
         if (!d || d.tier !== 'limited' || !d.u || !(d.u.points > 0)) return null;
@@ -10392,13 +10400,13 @@ TUCC.register({"id": "pulse", "where": "every page", "launch": {"host": "torn-pu
         if (!force && cached && Date.now() - cached.fetchedAt < wait) return cached;
         const key = canCall(K.pointLock);
         if (!key) return cached;
-        const res = await apiGet(v1Url(API_MARKET, ['pointsmarket'], key));
+        const res = await apiGet(`${API_V2}market/pointsmarket?key=${encodeURIComponent(key)}&comment=TornPulse`);
         if (!res || res.err) {
             if (res && res.err && FATAL_CODES.includes(res.err.code)) handleApiError(res.err);
             GM_setValue(K.pointPrice, { fetchedAt: Date.now(), price: (cached && cached.price) || 0 });
             return cached;
         }
-        const costs = Object.values(res.data.pointsmarket || {}).map((x) => num(x && x.cost)).filter((x) => x > 0);
+        const costs = (res.data.pointsmarket || []).map((x) => num(x && x.cost)).filter((x) => x > 0);
         const out = { fetchedAt: Date.now(), price: costs.length ? Math.min(...costs) : (cached && cached.price) || 0 };
         GM_setValue(K.pointPrice, out);
         return out;
@@ -10453,17 +10461,18 @@ TUCC.register({"id": "pulse", "where": "every page", "launch": {"host": "torn-pu
     }
 
     // ============================================================ normalising
+    // Every perk line from v2's groups, or only the named groups.
+    const perkList = (p, groups) => (groups || Object.keys(p || {})).flatMap((k) => (p && Array.isArray(p[k]) ? p[k] : []));
+
+    // Turns one API v2 'user' answer into the small record Pulse keeps.
     function normalize(r, prev, slow, tier) {
         const now = Date.now();
         const p = prev || {};
         const d = { fetchedAt: now, slowAt: slow ? now : (p.slowAt || 0), tier: slow ? tier : (p.tier || 'unknown'), u: Object.assign({}, p.u || {}) };
         const u = d.u;
 
-        const bar = (b) => (b ? { cur: int(b.current), max: int(b.maximum) || 1, fullAt: int(b.fulltime) > 0 ? now + int(b.fulltime) * 1000 : 0 } : null);
-        u.energy = bar(r.energy) || u.energy;
-        u.nerve = bar(r.nerve) || u.nerve;
-        u.happy = bar(r.happy) || u.happy;
-        u.life = bar(r.life) || u.life;
+        const bar = (b) => (b ? { cur: int(b.current), max: int(b.maximum) || 1, fullAt: int(b.full_time) > 0 ? now + int(b.full_time) * 1000 : 0 } : null);
+        for (const b of ['energy', 'nerve', 'happy', 'life']) u[b] = bar(r.bars && r.bars[b]) || u[b];
 
         if (r.cooldowns) {
             const prevCd = (p.u && p.u.cd) || {};
@@ -10475,61 +10484,66 @@ TUCC.register({"id": "pulse", "where": "every page", "launch": {"host": "torn-pu
             }
         }
         if (r.refills) {
-            const f = r.refills;
-            const used = (a, b) => !!(typeof f[a] !== 'undefined' ? f[a] : f[b]);
-            u.refills = { day: tornDay(now), energy: used('energy_refill_used', 'energy'), nerve: used('nerve_refill_used', 'nerve') };
+            u.refills = { day: tornDay(now), energy: !!r.refills.energy, nerve: !!r.refills.nerve };   // true = used today
         }
 
         if (slow) {
-            if (r.name !== undefined) {
-                u.name = r.name; u.level = int(r.level) || 1; u.id = int(r.player_id);
-                u.factionId = int(r.faction && r.faction.faction_id);
+            const pr = r.profile;
+            if (pr) {
+                u.name = pr.name; u.level = int(pr.level) || 1; u.id = int(pr.id);
+                u.factionId = int(pr.faction_id) || int(r.faction && r.faction.id);
             }
-            if (r.missions && typeof r.missions === 'object') {
+            if (r.missions) {
                 let accepted = 0, available = 0;
-                for (const list of Object.values(r.missions)) {
-                    for (const m of (Array.isArray(list) ? list : Object.values(list || {}))) {
+                for (const g of r.missions.givers || []) {
+                    for (const m of g.contracts || []) {
                         const s = String((m && m.status) || '').toLowerCase();
                         if (s === 'accepted') accepted++;
-                        else if (s === 'available' || s === 'not accepted') available++;
+                        else if (s === 'available') available++;
                     }
                 }
                 u.missions = { accepted, available };
             }
-            if ('education_current' in r) {
-                u.edu = { current: int(r.education_current), endsAt: int(r.education_timeleft) > 0 ? now + int(r.education_timeleft) * 1000 : 0,
-                    completed: Array.isArray(r.education_completed) ? r.education_completed.map(Number) : [] };
+            if (r.education) {
+                const c = r.education.current;
+                u.edu = { current: int(c && c.id), endsAt: int(c && c.until) * 1000, completed: (r.education.complete || []).map(Number) };
             }
-            if ('active_gym' in r) u.gymId = int(r.active_gym);
-            const perkLists = ['faction_perks', 'job_perks', 'property_perks', 'education_perks', 'enhancer_perks', 'book_perks', 'stock_perks', 'merit_perks', 'company_perks'];
-            if (perkLists.some((k) => Array.isArray(r[k]))) u.perks = perkLists.flatMap((k) => (Array.isArray(r[k]) ? r[k] : []));
+            if (r.gym) u.gymId = int(r.gym.id);
+            if (r.perks) u.perks = perkList(r.perks);
 
             if (tier === 'limited') {
-                if ('money_onhand' in r) {
-                    const cb = r.city_bank || {};
-                    u.wallet = num(r.money_onhand);
-                    u.vault = num(r.vault_amount);
-                    u.points = int(r.points);
-                    u.cayman = num(r.cayman_bank);
-                    u.bank = { amount: num(cb.amount), endsAt: int(cb.time_left) > 0 ? now + int(cb.time_left) * 1000 : 0 };
+                const mo = r.money;
+                if (mo) {
+                    const cb = mo.city_bank || {}, ends = int(cb.until) * 1000;
+                    u.wallet = num(mo.wallet);
+                    u.vault = num(mo.vault);
+                    u.points = int(mo.points);
+                    u.cayman = num(mo.cayman_bank);
+                    u.bank = { amount: num(cb.amount), endsAt: ends > now ? ends : 0 };
                 }
-                if ('strength' in r) {
-                    const s = { str: num(r.strength), def: num(r.defense), spd: num(r.speed), dex: num(r.dexterity) };
-                    s.total = num(r.total) || (s.str + s.def + s.spd + s.dex);
+                if (r.battlestats) {
+                    const v = (k) => num(r.battlestats[k] && r.battlestats[k].value);
+                    const s = { str: v('strength'), def: v('defense'), spd: v('speed'), dex: v('dexterity') };
+                    s.total = s.str + s.def + s.spd + s.dex;
                     u.stats = s;
                 }
                 if (r.networth) u.networth = num(r.networth.total);
-                if (r.stocks && typeof r.stocks === 'object') {
+                if (Array.isArray(r.stocks)) {
                     u.owned = {}; u.dividends = [];
-                    for (const [k, s] of Object.entries(r.stocks)) {
+                    // v2 marks passive perks the same way as payouts, so only stocks that pay out count as a dividend.
+                    const pays = new Set((((GM_getValue(K.torn, null) || {}).stocks) || []).filter((s) => s.noPay === false).map((s) => s.id));
+                    for (const s of r.stocks) {
                         if (!s) continue;
-                        const id = int(s.stock_id) || int(k);
-                        u.owned[id] = { shares: num(s.total_shares), block: !!(s.benefit || s.dividend) };
-                        if (s.dividend && s.dividend.ready) u.dividends.push(id);
+                        const id = int(s.id), b = s.bonus || {}, block = int(b.increment) > 0;
+                        u.owned[id] = { shares: num(s.shares), block };
+                        if (block && b.available && pays.has(id)) u.dividends.push(id);
                     }
                 }
-                const ps = r.personalstats;
-                if (ps && ('xantaken' in ps || 'exttaken' in ps)) u.drugsTaken = { xan: int(ps.xantaken), ecs: int(ps.exttaken) };
+                if (Array.isArray(r.personalstats)) {
+                    const ps = {};
+                    for (const s of r.personalstats) if (s) ps[s.name] = int(s.value);
+                    if ('xantaken' in ps || 'exttaken' in ps) u.drugsTaken = { xan: ps.xantaken || 0, ecs: ps.exttaken || 0 };
+                }
             } else {
                 for (const f of ['wallet', 'vault', 'points', 'cayman', 'bank', 'stats', 'networth', 'owned', 'dividends', 'drugsTaken']) delete u[f];
             }
@@ -10688,14 +10702,15 @@ TUCC.register({"id": "pulse", "where": "every page", "launch": {"host": "torn-pu
         await sleep(600); // let Torn finish saving the train
         const key = canCall(K.calibLock);
         if (!key) return;
-        const res = await apiGet(v1Url(API_USER, ['battlestats', 'bars', 'gym', 'perks'], key));
+        const res = await apiGet(v2Url('user', ['battlestats', 'bars', 'gym', 'perks'], key));
         if (!res) return;
         if (res.err) { if (res.err.code !== 16) handleApiError(res.err); return; }
-        const r = res.data;
-        const after = num(r[STAT_FIELD[stat]]);
+        const r = Object.assign({}, res.data.bars);
+        const bs = res.data.battlestats || {}, statNow = (k) => num(bs[STAT_FIELD[k]] && bs[STAT_FIELD[k]].value);
+        const after = statNow(stat);
         if (!after || !r.happy || !r.energy) return;
         const u = prev.u;
-        const gym = currentGym({ gymId: int(r.active_gym) || u.gymId }, GM_getValue(K.torn, null));
+        const gym = currentGym({ gymId: int(res.data.gym && res.data.gym.id) || u.gymId }, GM_getValue(K.torn, null));
         if (!gym || !gym.e || !gym[stat]) return;
 
         // How many trains? Prefer the number in Torn's message, else the energy that was spent.
@@ -10705,7 +10720,7 @@ TUCC.register({"id": "pulse", "where": "every page", "launch": {"host": "torn-pu
 
         const before = after - gain;
         const happyBefore = int(r.happy.current) + HAPPY_LOSS_PER_E * gym.e * trains;
-        const perkMult = gymMultipliers(['faction_perks', 'job_perks', 'property_perks', 'education_perks', 'enhancer_perks', 'book_perks', 'company_perks'].flatMap((k) => (Array.isArray(r[k]) ? r[k] : [])));
+        const perkMult = gymMultipliers(perkList(res.data.perks, ['faction', 'job', 'property', 'education', 'enhancer', 'book']));
         const predicted = simulate(stat, before, happyBefore, gym, trains * gym.e, perkMult[stat]).total;
         if (!(predicted > 0)) return;
         checkAndLearn(stat, gain, predicted, { gymName: gym.name, perkMult: perkMult[stat], trains, trainsGuessed: !msgTrains });
@@ -10714,14 +10729,14 @@ TUCC.register({"id": "pulse", "where": "every page", "launch": {"host": "torn-pu
         const d = GM_getValue(K.data, null);
         if (d && d.u) {
             const now = Date.now();
-            const bar = (b) => ({ cur: int(b.current), max: int(b.maximum) || 1, fullAt: int(b.fulltime) > 0 ? now + int(b.fulltime) * 1000 : 0 });
+            const bar = (b) => ({ cur: int(b.current), max: int(b.maximum) || 1, fullAt: int(b.full_time) > 0 ? now + int(b.full_time) * 1000 : 0 });
             d.u.energy = bar(r.energy); d.u.happy = bar(r.happy);
             if (r.nerve) d.u.nerve = bar(r.nerve);
             if (d.u.stats) {
-                for (const k of Object.keys(STAT_FIELD)) if (STAT_FIELD[k] in r) d.u.stats[k] = num(r[STAT_FIELD[k]]);
+                for (const k of Object.keys(STAT_FIELD)) if (bs[STAT_FIELD[k]]) d.u.stats[k] = statNow(k);
                 d.u.stats.total = d.u.stats.str + d.u.stats.def + d.u.stats.spd + d.u.stats.dex;
             }
-            d.u.gymId = int(r.active_gym) || d.u.gymId;
+            d.u.gymId = int(res.data.gym && res.data.gym.id) || d.u.gymId;
             d.fetchedAt = now;
             GM_setValue(K.data, d);
         }
@@ -13390,8 +13405,8 @@ TUCC.register({"id": "openmarket", "where": "the Item Market, auctions and bazaa
 
 });
 
-/* ===================== MODULE: Medal Detector v2.2.1 (original script; TUCC changes listed in the build notes) ===================== */
-TUCC.register({"id": "medals", "where": "every page", "launch": {"host": "medal-detector-root", "hide": ".fab", "menu": "Open Medal Detector", "icon": "★", "hint": "Honours, medals and goals"}, "name": "Medal Detector", "short": "Medals", "runAt": "idle", "desc": "Every honour and medal, your next award for each stat, and daily goals towards them (Torn API only).", "keyStore": "mh_key", "keyLevel": "Limited", "version": "2.2.1", "matches": ["https://www.torn.com/*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
+/* ===================== MODULE: Medal Detector v2.2.2 (original script; TUCC changes listed in the build notes) ===================== */
+TUCC.register({"id": "medals", "where": "every page", "launch": {"host": "medal-detector-root", "hide": ".fab", "menu": "Open Medal Detector", "icon": "★", "hint": "Honours, medals and goals"}, "name": "Medal Detector", "short": "Medals", "runAt": "idle", "desc": "Every honour and medal, your next award for each stat, and daily goals towards them (Torn API only).", "keyStore": "mh_key", "keyLevel": "Limited", "version": "2.2.2", "matches": ["https://www.torn.com/*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
 
 /*
  * Medal Detector v2.2.0
@@ -13400,7 +13415,7 @@ TUCC.register({"id": "medals", "where": "every page", "launch": {"host": "medal-
 
 /*
  * COMPLIANCE NOTES (Torn scripting rules)
- * - Every network request goes to api.torn.com: one user call per refresh (personalstats, profile,
+ * - Every network request goes to api.torn.com: two user calls per refresh (personalstats, profile,
  *   honors, medals, battlestats, workstats, education, perks), torn -> honors, medals once a day, and
  *   Torn's own progress for every award (API v2 user/medals and user/honors, one call per category,
  *   25 calls spaced out, at most every 6 hours or when you press "Check again"; key sent in the header).
@@ -13419,7 +13434,7 @@ TUCC.register({"id": "medals", "where": "every page", "launch": {"host": "medal-
   'use strict';
 
   /* ------------------------------------------------------------------ */
-  /*  Stat catalogue (v1 personalstats keys)                             */
+  /*  Stat catalogue (short stat names; PS_PATH below maps each to API v2)                             */
   /* ------------------------------------------------------------------ */
   const STATS = [
     // group, key, label, link, divisor (for display units)
@@ -13856,59 +13871,79 @@ TUCC.register({"id": "medals", "where": "every page", "launch": {"host": "medal-
   /* ------------------------------------------------------------------ */
   /*  API (api.torn.com only)                                            */
   /* ------------------------------------------------------------------ */
-  function apiGet(params, section = 'user') {
-    const key = getKey();
-    if (!key) return Promise.reject(new Error('No API key set'));
-    const qs = new URLSearchParams({ ...params, key, comment: 'MedalDetector' }).toString();
-    return new Promise((resolve, reject) => {
-      GM_xmlhttpRequest({
-        method: 'GET',
-        url: `${API_ROOT}${section}/?${qs}`,
-        timeout: 15000,
-        onload: (r) => {
-          try {
-            const d = JSON.parse(r.responseText);
-            if (d.error) {
-              const msg = { 2: 'That API key is incorrect. Check it in Settings.', 16: "Your key's access level is too low. Medal Detector needs a Limited key.", 13: 'That key is paused or inactive.', 10: 'That key belongs to a player in federal jail.' }[d.error.code];
-              reject(new Error(msg || `API error ${d.error.code}: ${d.error.error}`));
-            }
-            else resolve(d);
-          } catch (e) { reject(new Error('Bad API response')); }
-        },
-        onerror: () => reject(new Error('Network error')),
-        ontimeout: () => reject(new Error('API timed out')),
-      });
-    });
-  }
+  const idList = (v) => (Array.isArray(v) ? v.map((x) => Number(x && x.id)).filter((n) => !isNaN(n)) : []);
 
-  // Accepts both id lists ([1, 2]) and object lists ([{id: 1}, ...]).
-  const idList = (v) => (Array.isArray(v) ? v.map((x) => Number(x && typeof x === 'object' ? x.id : x)).filter((n) => !isNaN(n)) : []);
+  // Where API v2 keeps each personal stat: our short name -> path inside 'personalstats'.
+  const PS_PATH = {
+    attackswon: 'attacking.attacks.won', attacksdraw: 'attacking.attacks.stalemate', attacksassisted: 'attacking.attacks.assist',
+    attacksstealthed: 'attacking.attacks.stealth', defendswon: 'attacking.defends.won', unarmoredwon: 'attacking.unarmored_wins',
+    yourunaway: 'attacking.escapes.player', theyrunaway: 'attacking.escapes.foes', bestkillstreak: 'attacking.killstreak.best',
+    attackhits: 'attacking.hits.success', attackcriticalhits: 'attacking.hits.critical', onehitkills: 'attacking.hits.one_hit_kills',
+    attackdamage: 'attacking.damage.total', bestdamage: 'attacking.damage.best', roundsfired: 'attacking.ammunition.total',
+    specialammoused: 'attacking.ammunition.special', hollowammoused: 'attacking.ammunition.hollow_point',
+    tracerammoused: 'attacking.ammunition.tracer', piercingammoused: 'attacking.ammunition.piercing',
+    incendiaryammoused: 'attacking.ammunition.incendiary', respectforfaction: 'attacking.faction.respect', retals: 'attacking.faction.retaliations',
+    rankedwarhits: 'attacking.faction.ranked_war_hits', jobpointsused: 'jobs.job_points_used', auctionswon: 'trading.items.auctions.won',
+    pointssold: 'trading.points.sold', bazaarcustomers: 'trading.bazaar.customers', jailed: 'jail.times_jailed', peoplebusted: 'jail.busts.success',
+    peoplebought: 'jail.bails.amount', hospital: 'hospital.times_hospitalized', medicalitemsused: 'hospital.medical_items_used',
+    bloodwithdrawn: 'hospital.blood_withdrawn', revives: 'hospital.reviving.revives', heahits: 'finishing_hits.heavy_artillery',
+    machits: 'finishing_hits.machine_guns', rifhits: 'finishing_hits.rifles', smghits: 'finishing_hits.sub_machine_guns',
+    shohits: 'finishing_hits.shotguns', pishits: 'finishing_hits.pistols', grehits: 'finishing_hits.temporary', piehits: 'finishing_hits.piercing',
+    slahits: 'finishing_hits.slashing', axehits: 'finishing_hits.clubbing', chahits: 'finishing_hits.mechanical',
+    h2hhits: 'finishing_hits.hand_to_hand', criminaloffenses: 'crimes.offenses.total', theft: 'crimes.offenses.theft', fraud: 'crimes.offenses.fraud',
+    cybercrime: 'crimes.offenses.cybercrime', organisedcrimes: 'crimes.offenses.organized_crimes', bountiescollected: 'bounties.collected.amount',
+    totalbountyreward: 'bounties.collected.value', stockpayouts: 'investments.stocks.payouts', cityfinds: 'items.found.city',
+    dumpfinds: 'items.found.dump', itemsdumped: 'items.trashed', booksread: 'items.used.books', boostersused: 'items.used.boosters',
+    candyused: 'items.used.candy', alcoholused: 'items.used.alcohol', energydrinkused: 'items.used.energy_drinks',
+    statenhancersused: 'items.used.stat_enhancers', virusescoded: 'items.viruses_coded', traveltimes: 'travel.total', traveltime: 'travel.time_spent',
+    itemsboughtabroad: 'travel.items_bought', attackswonabroad: 'travel.attacks_won', argtravel: 'travel.argentina', cantravel: 'travel.canada',
+    caytravel: 'travel.cayman_islands', chitravel: 'travel.china', dubtravel: 'travel.united_arab_emirates', hawtravel: 'travel.hawaii',
+    japtravel: 'travel.japan', lontravel: 'travel.united_kingdom', mextravel: 'travel.mexico', soutravel: 'travel.south_africa',
+    switravel: 'travel.switzerland', drugsused: 'drugs.total', cantaken: 'drugs.cannabis', exttaken: 'drugs.ecstasy', kettaken: 'drugs.ketamine',
+    lsdtaken: 'drugs.lsd', opitaken: 'drugs.opium', pcptaken: 'drugs.pcp', shrtaken: 'drugs.shrooms', spetaken: 'drugs.speed',
+    victaken: 'drugs.vicodin', xantaken: 'drugs.xanax', overdosed: 'drugs.overdoses', missionscompleted: 'missions.missions',
+    contractscompleted: 'missions.contracts.total', missioncreditsearned: 'missions.credits', racingskill: 'racing.skill',
+    racingpointsearned: 'racing.points', racesentered: 'racing.races.entered', raceswon: 'racing.races.won', networth: 'networth.total',
+    useractivity: 'other.activity.time', activestreak: 'other.activity.streak.current', bestactivestreak: 'other.activity.streak.best',
+    refills: 'other.refills.energy', nerverefills: 'other.refills.nerve', tokenrefills: 'other.refills.token', daysbeendonator: 'other.donator_days',
+  };
+  // v2's name for a stat in history requests, where it differs from ours.
+  const HIST_NAME = {
+    axehits: 'clubbinghits', chahits: 'mechanicalhits', grehits: 'temphits', heahits: 'heavyhits', machits: 'machinehits', piehits: 'piercinghits',
+    pishits: 'pistolhits', rifhits: 'riflehits', shohits: 'shotgunhits', slahits: 'slashinghits', traveltime: 'timespenttraveling',
+    dubtravel: 'uaetravel', lontravel: 'uktravel', soutravel: 'satravel', useractivity: 'timeplayed', organisedcrimes: 'organizedcrimes',
+  };
+  const dig = (o, path) => path.split('.').reduce((v, k) => (v == null ? undefined : v[k]), o);
+  const flatStats = (ps) => {
+    const out = {};
+    for (const [k, path] of Object.entries(PS_PATH)) { const v = dig(ps, path); if (typeof v === 'number') out[k] = v; }
+    // Accounts still on the old crimes keep their totals one level up.
+    const c = (ps && ps.crimes) || {};
+    if (!c.offenses) for (const [k, p] of [['criminaloffenses', 'total'], ['theft', 'theft'], ['fraud', 'fraud'], ['cybercrime', 'computer'], ['organisedcrimes', 'organized_crimes']]) if (typeof c[p] === 'number') out[k] = c[p];
+    return out;
+  };
 
-  // Everything the script needs from your account, in ONE call (needs a Limited key).
-  const USER_SELECTIONS = 'personalstats,profile,honors,medals,battlestats,workstats,education,perks';
+  // Everything the script needs from your account, in two calls (needs a Limited key).
+  const USER_SELECTIONS = 'profile,faction,honors,medals,battlestats,workstats,education,perks';
 
   async function fetchCurrent() {
-    const d = await apiGet({ selections: USER_SELECTIONS });
-    const stats = Object.assign({}, d.personalstats || {});
-    const num = (v) => (typeof v === 'number' ? v : typeof v === 'string' && v !== '' && !isNaN(+v.replace(/,/g, '')) ? +v.replace(/,/g, '') : undefined);
-    const set = (k, v) => { const n = num(v); if (n !== undefined) stats[k] = n; };
-    // profile
-    set('__level', d.level);
-    set('__age', d.age);
-    if (d.faction && d.faction.faction_id) set('__factiondays', d.faction.days_in_faction);
-    if (d.married && d.married.spouse_id) set('__married', d.married.duration);
-    // battle stats, working stats, education, perks
-    set('__str', d.strength); set('__def', d.defense); set('__spd', d.speed); set('__dex', d.dexterity);
-    set('__manual', d.manual_labor); set('__intel', d.intelligence); set('__endu', d.endurance);
-    if (Array.isArray(d.education_completed)) stats.__edu = d.education_completed.length;
+    const [d, p] = await Promise.all([apiV2('user?selections=' + USER_SELECTIONS), apiV2('user/personalstats?cat=all')]);
+    const stats = flatStats(p.personalstats);
+    const set = (k, v) => { if (typeof v === 'number') stats[k] = v; };
+    const prof = d.profile || {}, bs = d.battlestats || {}, ws = d.workstats || {};
+    set('__level', prof.level);
+    set('__age', prof.age);
+    if (d.faction) set('__factiondays', d.faction.days_in_faction);
+    if (prof.spouse) set('__married', prof.spouse.days_married);
+    for (const [k, n] of [['__str', 'strength'], ['__def', 'defense'], ['__spd', 'speed'], ['__dex', 'dexterity']]) set(k, bs[n] && bs[n].value);
+    set('__manual', ws.manual_labor); set('__intel', ws.intelligence); set('__endu', ws.endurance);
+    if (d.education && Array.isArray(d.education.complete)) stats.__edu = d.education.complete.length;
     if (['__str', '__def', '__spd', '__dex'].every((k) => typeof stats[k] === 'number')) stats.__total = stats.__str + stats.__def + stats.__spd + stats.__dex;
     const work = ['__manual', '__intel', '__endu'].filter((k) => typeof stats[k] === 'number');
     if (work.length) stats.__workmax = Math.max(...work.map((k) => stats[k]));
-    const perkLists = Object.keys(d).filter((k) => /_perks$/.test(k) && Array.isArray(d[k]));
-    if (perkLists.length) stats.__perks = perkLists.reduce((t, k) => t + d[k].length, 0);
+    if (d.perks) stats.__perks = Object.values(d.perks).reduce((t, l) => t + (Array.isArray(l) ? l.length : 0), 0);
     // awards you own
-    const hasAwards = 'honors_awarded' in d || 'medals_awarded' in d || Array.isArray(d.honors) || Array.isArray(d.medals);
-    const awards = hasAwards ? { honors: idList(d.honors_awarded || d.honors), medals: idList(d.medals_awarded || d.medals) } : null;
+    const awards = Array.isArray(d.honors) || Array.isArray(d.medals) ? { honors: idList(d.honors), medals: idList(d.medals) } : null;
     if (awards) stats.__awards = awards.honors.length + awards.medals.length;
     // derived
     const WEAPON_HITS = ['axehits', 'chahits', 'grehits', 'h2hhits', 'heahits', 'machits', 'piehits', 'pishits', 'rifhits', 'shohits', 'slahits', 'smghits'];
@@ -13918,23 +13953,33 @@ TUCC.register({"id": "medals", "where": "every page", "launch": {"host": "medal-
   }
 
   // Full honour + medal list (names and descriptions), cached for a day.
-  function normCatalogue(obj) {
-    if (!obj) return [];
-    const arr = Array.isArray(obj) ? obj : Object.entries(obj).map(([id, v]) => Object.assign({ id }, v));
-    return arr.map((a) => ({
+  function normCatalogue(arr) {
+    return (arr || []).map((a) => ({
       id: Number(a.id),
       name: String(a.name || ''),
       desc: String(a.description || ''),
-      type: a.type && typeof a.type === 'object' ? String(a.type.name || '') : String(a.type == null ? '' : a.type),
+      type: String((a.type && a.type.title) || ''),
       circulation: typeof a.circulation === 'number' ? a.circulation : null,
     })).filter((a) => !isNaN(a.id) && a.desc);
+  }
+
+  // Torn sends honours in pages (20 unless asked for more), so keep asking until a page brings nothing new.
+  async function allHonors() {
+    const seen = new Map();
+    for (let page = 0; page < 20; page++) {
+      const list = (await apiV2(`torn/honors?limit=1000&offset=${seen.size}`)).honors || [];
+      const before = seen.size;
+      for (const h of list) if (h) seen.set(h.id, h);
+      if (seen.size === before || (list.length < 1000 && list.length % 10)) break;
+    }
+    return [...seen.values()];
   }
 
   async function ensureCatalogue(force) {
     const cat = store.get('mh_awards_cat', null);
     if (!force && cat && Date.now() - cat.fetched < DAY_MS && cat.honors.length + cat.medals.length > 0) return cat;
-    const d = await apiGet({ selections: 'honors,medals' }, 'torn');
-    const fresh = { fetched: Date.now(), honors: normCatalogue(d.honors), medals: normCatalogue(d.medals) };
+    const [honors, m] = await Promise.all([allHonors(), apiV2('torn/medals')]);
+    const fresh = { fetched: Date.now(), honors: normCatalogue(honors), medals: normCatalogue(m.medals) };
     store.set('mh_awards_cat', fresh);
     return fresh;
   }
@@ -13958,7 +14003,10 @@ TUCC.register({"id": "medals", "where": "every page", "launch": {"host": "medal-
         onload: (r) => {
           try {
             const d = JSON.parse(r.responseText);
-            if (d && d.error) { const e = new Error(d.error.code === 16 ? "Your key's access level is too low for award progress." : `API error ${d.error.code}: ${d.error.error}`); e.code = d.error.code; reject(e); }
+            if (d && d.error) {
+              const msg = { 2: 'That API key is incorrect. Check it in Settings.', 16: "Your key's access level is too low. Medal Detector needs a Limited key.", 13: 'That key is paused or inactive.', 10: 'That key belongs to a player in federal jail.' }[d.error.code];
+              const e = new Error(msg || `API error ${d.error.code}: ${d.error.error}`); e.code = d.error.code; reject(e);
+            }
             else resolve(d);
           } catch (e) { reject(new Error('Bad API response')); }
         },
@@ -14010,9 +14058,10 @@ TUCC.register({"id": "medals", "where": "every page", "launch": {"host": "medal-
     const out = {};
     for (let i = 0; i < keys.length; i += 10) {
       const chunk = keys.slice(i, i + 10);
-      const d = await apiGet({ selections: 'personalstats', stat: chunk.join(','), timestamp: String(Math.floor(ts / 1000)) });
-      const ps = d.personalstats || {};
-      for (const k of chunk) if (typeof ps[k] === 'number') out[k] = ps[k];
+      const d = await apiV2(`user/personalstats?stat=${chunk.map((k) => HIST_NAME[k] || k).join(',')}&timestamp=${Math.floor(ts / 1000)}`);
+      const got = {};
+      for (const s of d.personalstats || []) if (s && typeof s.value === 'number') got[s.name] = s.value;
+      for (const k of chunk) { const v = got[HIST_NAME[k] || k]; if (v !== undefined) out[k] = v; }
     }
     return out;
   }
@@ -15604,8 +15653,8 @@ TUCC.register({"id": "medals", "where": "every page", "launch": {"host": "medal-
 
 });
 
-/* ===================== MODULE: Lockpick: Jail Bust HUD v1.4.9 (original script; TUCC changes listed in the build notes) ===================== */
-TUCC.register({"id": "lockpick", "where": "the jail", "home": "/jailview.php", "inline": true, "pagePost": {"path": "/jailview.php", "action": "jail"}, "name": "Lockpick: Jail Bust HUD", "short": "Lockpick", "runAt": "end", "desc": "Jail page: odds on every prisoner, a heat gauge for your bust penalty, a bail cap, and one-press Best Bust / Best Bail (one press = one click on that row's own link). Refresh reloads the page; an optional Fast refresh switch (off by default, awaiting a staff ruling) updates the list in place instead. Heat curve adapted from BUSTR by Adobi, Ironhydedragon and The_Baron (MIT).", "keyStore": "lockpick_key", "separateKey": true, "needSel": {"user": ["basic", "log", "perks"]}, "keyLevel": "Custom: user basic, log, perks (or Full Access)", "version": "1.4.9", "matches": ["https://www.torn.com/*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
+/* ===================== MODULE: Lockpick: Jail Bust HUD v1.4.10 (original script; TUCC changes listed in the build notes) ===================== */
+TUCC.register({"id": "lockpick", "where": "the jail", "home": "/jailview.php", "inline": true, "pagePost": {"path": "/jailview.php", "action": "jail"}, "name": "Lockpick: Jail Bust HUD", "short": "Lockpick", "runAt": "end", "desc": "Jail page: odds on every prisoner, a heat gauge for your bust penalty, a bail cap, and one-press Best Bust / Best Bail (one press = one click on that row's own link). Refresh reloads the page; an optional Fast refresh switch (off by default, awaiting a staff ruling) updates the list in place instead. Heat curve adapted from BUSTR by Adobi, Ironhydedragon and The_Baron (MIT).", "keyStore": "lockpick_key", "separateKey": true, "needSel": {"user": ["basic", "log", "perks"]}, "keyLevel": "Custom: user basic, log, perks (or Full Access)", "version": "1.4.10", "matches": ["https://www.torn.com/*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
 
 /*
  * Heat (bust penalty) curve constants adapted from BUSTR by Adobi, Ironhydedragon and
@@ -15641,7 +15690,7 @@ TUCC.register({"id": "lockpick", "where": "the jail", "home": "/jailview.php", "
   if (window.__lockpickHud) return;
   window.__lockpickHud = true;
 
-  const VERSION = '1.4.9';
+  const VERSION = '1.4.10';
 
   // ---------------------------------------------------------------------------
   // Model constants
@@ -15964,28 +16013,22 @@ TUCC.register({"id": "lockpick", "where": "the jail", "home": "/jailview.php", "
   // ---------------------------------------------------------------------------
   let fetching = false, keyDead = false, resyncTimer = null;
 
-  async function api(selections, extra) {
+  async function api(path) {
     const key = apiKey();
     if (!key) throw Object.assign(new Error('No API key set'), { code: 0 });
     const ctl = new AbortController();
     const to = setTimeout(() => ctl.abort(), 10000);
     try {
-      const r = await fetch(`https://api.torn.com/user/?selections=${selections}${extra || ''}&key=${key}&comment=Lockpick`,
-        { signal: ctl.signal, cache: 'no-store' });
+      const r = await fetch(`https://api.torn.com/v2/user${path}&comment=Lockpick`,
+        { signal: ctl.signal, cache: 'no-store', headers: { Authorization: 'ApiKey ' + key } });
       const d = await r.json();
       if (d.error) throw Object.assign(new Error(d.error.error), { code: d.error.code });
       return d;
     } finally { clearTimeout(to); }
   }
 
-  function extractPerks(d) {
-    const out = [];
-    for (const k of Object.keys(d)) {
-      if (!/_perks$/.test(k) || !Array.isArray(d[k])) continue;
-      for (const p of d[k]) if (typeof p === 'string' && /bust|bail/i.test(p)) out.push(p);
-    }
-    return out;
-  }
+  const extractPerks = (perks) => Object.values(perks || {}).flatMap((l) => (Array.isArray(l) ? l : []))
+    .filter((p) => typeof p === 'string' && /bust|bail/i.test(p));
 
   async function sync({ minGap = JAIL_POLL_MS, forceProfile = false } = {}) {
     if (fetching || keyDead || !apiKey()) return;
@@ -15997,13 +16040,13 @@ TUCC.register({"id": "lockpick", "where": "the jail", "home": "/jailview.php", "
       // Profile and bust log are separate requests: combining them can return a reply
       // without the log, which must never be read as "no busts".
       if (needProfile) {
-        const p = await api('basic,perks');
-        if (p.level) C.level = p.level;
-        C.perks = extractPerks(p);
+        const p = await api('?selections=basic,perks');
+        if (p.profile && p.profile.level) C.level = p.profile.level;
+        C.perks = extractPerks(p.perks);
         C.perksV = 2;
         C.lastProfileFetch = now;
       }
-      const d = await api('log', `&log=${LOG_BUST}`);
+      const d = await api(`/log?log=${LOG_BUST}&limit=100`);   // 100 is Torn's maximum; the default is only 20
       // A reply with no log field means "unknown", so keep the current heat instead of wiping it.
       // (An account with no busts returns an empty log, which is handled normally below.)
       if (!d || !('log' in d)) throw new Error('Torn returned no bust log; heat kept as it was');
@@ -21935,11 +21978,11 @@ if (w.wasOpen()) w.open();
 
 });
 
-/* ===================== MODULE: Company Manager v1.0.0 (original script; TUCC changes listed in the build notes) ===================== */
-TUCC.register({"id": "company", "where": "your company page", "home": "/companies.php", "autoOpen": true, "launch": {"menu": "Open Company Manager", "icon": "▣", "hint": "Staff and company figures"}, "name": "Company Manager", "short": "Company", "runAt": "idle", "native": true, "desc": "Company page: employee effectiveness, inactivity and addiction flags, working stats, wages, and company funds, popularity and trains.", "keyStore": "api_key", "keyLevel": "Limited (director for full detail)", "version": "1.0.0", "matches": ["https://www.torn.com/companies.php*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
+/* ===================== MODULE: Company Manager v1.0.1 (original script; TUCC changes listed in the build notes) ===================== */
+TUCC.register({"id": "company", "where": "your company page", "home": "/companies.php", "autoOpen": true, "launch": {"menu": "Open Company Manager", "icon": "▣", "hint": "Staff and company figures"}, "name": "Company Manager", "short": "Company", "runAt": "idle", "native": true, "desc": "Company page: employee effectiveness, inactivity and addiction flags, working stats, wages, and company funds, popularity and trains.", "keyStore": "api_key", "keyLevel": "Limited (director for full detail)", "version": "1.0.1", "matches": ["https://www.torn.com/companies.php*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
 
 /*
- * Compliance: Torn API only (v1 company selections, through TUCC's shared engine).
+ * Compliance: Torn API only (v2 company selections, through TUCC's shared engine).
  * No clicks, no form submits, no page requests. Names are plain links you click yourself.
  */
 if (typeof tucc === 'undefined' || !tucc) return;
@@ -21960,19 +22003,17 @@ async function load(force) {
   if (loading) return;
   loading = true; err = ''; draw();
   try {
-    const main = await tucc.api('/company/', { selections: 'profile,employees' }, { ttl: 120, nocache: !!force });
-    let detailed = null;
-    try { detailed = (await tucc.api('/company/', { selections: 'detailed' }, { ttl: 120, nocache: !!force })).company_detailed || null; } catch (e) { detailed = null; }
-    data = { company: main.company || {}, employees: main.company_employees || {}, detailed, at: Date.now() };
+    const j = await tucc.api('/v2/company', { selections: 'profile,employees' }, { ttl: 120, nocache: !!force });
+    const c = j.profile || {};
+    data = { company: c, employees: j.employees || [], detailed: c.funds != null, at: Date.now() };
   } catch (e) { err = errText(e); }
   loading = false; draw();
 }
 
 function rows() {
   const nowS = Date.now() / 1000;
-  return Object.entries(data.employees || {}).map(([id, e]) => {
-    e = e || {};
-    const eff = e.effectiveness || {};
+  return data.employees.filter(Boolean).map((e) => {
+    const eff = e.effectiveness || {}, st = e.stats || {};
     const la = e.last_action || {};
     const idleDays = num(la.timestamp) ? Math.floor((nowS - num(la.timestamp)) / 86400) : null;
     const flags = [];
@@ -21980,8 +22021,8 @@ function rows() {
     if (num(eff.addiction) != null && num(eff.addiction) <= -5) flags.push(['bad', `addict ${num(eff.addiction)}`]);
     if (S.low && num(eff.total) != null && num(eff.total) < S.low) flags.push(['warn', 'low']);
     return {
-      id: Number(id), name: e.name || ('#' + id), pos: e.position || '', days: num(e.days_in_company), wage: num(e.wage),
-      man: num(e.manual_labor), int: num(e.intelligence), end: num(e.endurance), eff: num(eff.total), effD: eff,
+      id: Number(e.id), name: e.name || ('#' + e.id), pos: (e.position && e.position.name) || '', days: num(e.days_in_company), wage: num(e.wage),
+      man: num(st.manual_labor), int: num(st.intelligence), end: num(st.endurance), eff: num(eff.total), effD: eff,
       idle: idleDays, rel: la.relative || '', flags,
     };
   });
@@ -21994,7 +22035,7 @@ function draw() {
   if (loading && !data) { w.set('<div class="note">Loading company…</div>'); return; }
   if (err && !data) { w.set(`<div class="note bad">${esc(err)}</div><button type="button" class="b" data-act="reload">Try again</button>`); bind(); return; }
   if (!data) { w.set('<div class="note">No data yet.</div>'); return; }
-  const c = data.company, d = data.detailed || {};
+  const c = data.company, inc = c.income || {}, staff = c.employees || {};
   const list = rows();
   const hasStats = list.some((r) => r.eff != null || r.man != null);
   const k = S.sort, dir = S.dir;
@@ -22004,22 +22045,22 @@ function draw() {
     return (typeof x === 'string' ? x.localeCompare(y) : x - y) * dir;
   });
   const wageWeek = list.reduce((s, r) => s + (r.wage || 0), 0) * 7;
-  const weekly = num(c.weekly_income);
+  const weekly = num(inc.weekly);
   const kpi = (v, l) => `<div class="kpi"><b>${v}</b><span>${esc(l)}</span></div>`;
   const kpis = [
     kpi(c.rating != null ? esc(c.rating) + '★' : '–', 'Rating'),
-    kpi(`${F.num(num(c.employees_hired))}/${F.num(num(c.employees_capacity))}`, 'Staff'),
-    kpi(F.short(num(c.daily_income)), 'Daily income'),
+    kpi(`${F.num(num(staff.hired))}/${F.num(num(staff.capacity))}`, 'Staff'),
+    kpi(F.short(num(inc.daily)), 'Daily income'),
     kpi(F.short(weekly), 'Weekly income'),
-    kpi(F.short(num(c.daily_customers)), 'Daily customers'),
+    kpi(F.short(num(c.customers && c.customers.daily)), 'Daily customers'),
   ];
   if (data.detailed) kpis.push(
-    kpi(F.short(num(d.company_funds)), 'Funds'),
-    kpi(F.num(num(d.popularity)), 'Popularity'),
-    kpi(F.num(num(d.efficiency)), 'Efficiency'),
-    kpi(F.num(num(d.environment)), 'Environment'),
-    kpi(F.num(num(d.trains_available)), 'Trains available'),
-    kpi(F.short(num(d.advertising_budget)), 'Ad budget / day'));
+    kpi(F.short(num(c.funds)), 'Funds'),
+    kpi(F.num(num(c.popularity)), 'Popularity'),
+    kpi(F.num(num(c.efficiency)), 'Efficiency'),
+    kpi(F.num(num(c.environment)), 'Environment'),
+    kpi(F.num(num(c.trains)), 'Trains available'),
+    kpi(F.short(num(c.advertisement_budget)), 'Ad budget / day'));
   const flagged = list.filter((r) => r.flags.some((f) => f[0] === 'bad')).length;
   const head = COLS.map(([key, label, n]) => `<th class="${n ? 'n' : ''}"><a href="#" data-sort="${key}">${esc(label)}${k === key ? (dir > 0 ? ' ▲' : ' ▼') : ''}</a></th>`).join('');
   const body = list.map((r) => {
@@ -22060,8 +22101,8 @@ if (w.wasOpen()) w.open();
 
 });
 
-/* ===================== MODULE: Market Watcher v1.0.0 (original script; TUCC changes listed in the build notes) ===================== */
-TUCC.register({"id": "market", "where": "every page", "launch": {"menu": "Open Market Watcher", "icon": "◷", "hint": "Price watches"}, "name": "Market Watcher", "short": "Market", "runAt": "idle", "native": true, "desc": "Watch items and stocks against your target prices and get an alert when they hit. Read-only: buying and selling stay manual.", "keyStore": "api_key", "keyLevel": "Public", "version": "1.0.0", "matches": ["https://www.torn.com/*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
+/* ===================== MODULE: Market Watcher v1.0.1 (original script; TUCC changes listed in the build notes) ===================== */
+TUCC.register({"id": "market", "where": "every page", "launch": {"menu": "Open Market Watcher", "icon": "◷", "hint": "Price watches"}, "name": "Market Watcher", "short": "Market", "runAt": "idle", "native": true, "desc": "Watch items and stocks against your target prices and get an alert when they hit. Read-only: buying and selling stay manual.", "keyStore": "api_key", "keyLevel": "Public", "version": "1.0.1", "matches": ["https://www.torn.com/*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
 
 /*
  * Compliance notes
@@ -22095,10 +22136,8 @@ async function items() {
   return catalogue;
 }
 async function stocks() {
-  const j = await tucc.api('/torn/', { selections: 'stocks' }, { ttl: 60 });
-  const raw = j.stocks || {};
-  stockList = (Array.isArray(raw) ? raw : Object.entries(raw).map(([id, s]) => Object.assign({ stock_id: Number(id) }, s)))
-    .map((s) => ({ id: Number(s.stock_id || s.id), name: s.name, acr: String(s.acronym || '').toUpperCase(), price: Number(s.current_price) || 0 }));
+  const j = await tucc.api('/v2/torn/stocks', {}, { ttl: 60 });
+  stockList = (j.stocks || []).map((s) => ({ id: Number(s.id), name: s.name, acr: String(s.acronym || '').toUpperCase(), price: Number(s.market && s.market.price) || 0 }));
   return stockList;
 }
 const hit = (wch, price) => price > 0 && (wch.dir === 'above' ? price >= wch.target : price <= wch.target);

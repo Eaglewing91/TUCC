@@ -206,7 +206,7 @@ const TUCC = (() => {
     return base;
   }
   function cacheKey(u, key) {
-    const q = [...u.searchParams.entries()].filter(([k]) => !['key', 'comment', 'timestamp', '_'].includes(k)).sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1]));
+    const q = [...u.searchParams.entries()].filter(([k]) => !['key', 'comment', '_'].includes(k) && !(k === 'timestamp' && !u.searchParams.has('stat'))).sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1]));
     return u.pathname + '?' + q.map(([k, v]) => k + '=' + v).join('&') + '#' + hash(key || '');
   }
   function cacheGet(k, modId) {
@@ -277,6 +277,7 @@ const TUCC = (() => {
     let sels = (u.searchParams.get('selections') || '').split(',').map((x) => x.trim()).filter(Boolean);
     if (v2) { if (tail.length > 1) return null; if (tail.length === 1) { if (sels.length) return null; sels = [tail[0]]; } }
     else if (tail.length) return null;
+    if (v2 && sels.includes('basic')) return null;   // v2 answers 'basic' and 'profile' under the same name, so they can't be combined
     if (!sels.length || sels.some((x) => NO_SHARE_SEL.test(x) || NO_SHARE.test('/' + x))) return null;
     if (v2 && res === 'torn' && LONG_SHARE.some(([re]) => re.test(u.pathname))) return null;   // static v2 lists keep their own long cache
     return { v2, res, id, sels, base: (v2 ? 'v2/' : 'v1/') + res + '/' + id + '#' + hash(keyUsed || '') };
@@ -1349,7 +1350,7 @@ const TUCC = (() => {
       <tr><th>Data Storage</th><td>Only locally: in your userscript manager, plus this browser's storage for a few modules: Attack Hybrid Ultimate (button layout, key binds, attack type), Cash Desk (your presets), Torn Spectrum (settings), OpenMarket (filter), Ranked Notes (notes), Item Pins (pins), TORN Auction Price Checker (settings, recent searches, window position) and OC Command Centre (join-audit history). Defib keeps your revive log (8 days) and your faction's incoming revive log (50 hours). Travel 2.Dough keeps 25 hours of price history and the pay from your last 60 hunts. OpenMarket keeps the item market listings your page loads in memory only, to label that page, and never saves them. TUCC keeps recent Torn API responses for seconds to an hour (shared responses), so modules and tabs don't ask twice. Each module keeps its own cache and settings (see each module's own ToS for details).${IS_PDA ? ` In Torn PDA, saved data and your key are kept in the Torn page\'s storage inside the app (PDA has no separate script storage), so other scripts you add to PDA could read them.` : ''}</td></tr>
       <tr><th>Data Sharing</th><td>Nobody. Your key and your Torn data are sent only to api.torn.com. Three modules read public data from community sites: Travel 2.Dough sends item IDs (nothing about you) to TornW3B for bazaar prices, OC Command Centre sends OC names and pass rates to tornprobability.com only if you turn on success chances, and TORN Auction Price Checker sends the item name, bonuses and quality you search for to its search service and TornW3B, only when you click.</td></tr>
       <tr><th>Purpose of Use</th><td>Competitive advantage: planning travel and hunting (Travel 2.Dough); attacking (Attack Hybrid Ultimate) and ranked war training (RW Energy Guard); ranked wars (War Room); training and daily progress (Torn Pulse); crimes (Crimes Analyst) and shoplifting alerts (Big Al's Watch); busting and bailing (Lockpick); reviving, revive clients and revive billing (Defib); item and stock prices (OpenMarket, Market Watcher, TORN Auction Price Checker). Public community tools: faction OC management (OC Command Centre), company management (Company Manager) and company recruiting (Recruiting Mastered). Other: accessibility colour layers (Torn Spectrum), personal award goals (Medal Detector), personal notes on ranked war items (Ranked Notes), organising your own Items page (Item Pins) and moving your own money (Cash Desk).</td></tr>
-      <tr><th>Key Storage &amp; Sharing</th><td>Stored / Used only for automation, sent only to api.torn.com: in a request header on every API v2 call. API v1 takes the key in the address; v1 is used by Lockpick (bust log, level and perks), Torn Pulse (most calls), Medal Detector, Company Manager (company data) and Market Watcher (stock prices).${pdaKey() || IS_PDA ? ` In Torn PDA, the key saved in the app is used only if you press &quot;Use Torn PDA key&quot;.` : ''}</td></tr>
+      <tr><th>Key Storage &amp; Sharing</th><td>Stored / Used only for automation, sent only to api.torn.com, in a request header. TUCC uses Torn API v2 only, so your key is never in a web address.${pdaKey() || IS_PDA ? ` In Torn PDA, the key saved in the app is used only if you press &quot;Use Torn PDA key&quot;.` : ''}</td></tr>
       <tr><th>Key Access Level</th><td>${modules.filter((m) => m.keyStore).map((m) => `${esc(m.short)}: ${esc(m.keyLevel)}`).join(' · ')}</td></tr>
       </tbody></table>
       ${ext.length ? `<div class="note"><b>Outside data, read-only, nothing about you or your key sent:</b> ${ext.join(' · ')}</div>` : ''}
