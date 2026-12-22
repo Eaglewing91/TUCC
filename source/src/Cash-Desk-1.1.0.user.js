@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cash Desk
 // @namespace    eaglewing.torn.cashdesk
-// @version      1.1.0
+// @version      1.1.1
 // @description  Cash Desk (formerly Vault Presets + Quick Cash 3.1.0): one-click deposit/withdraw presets for your property vault and company funds, Deposit All, and Offer All Cash on trades. One click = one press of Torn's own button; never confirms for you. Based on Eaglewing's earlier:
 //               - Torn - Vault Preset Buttons (Deposit & Withdraw + Company Funds) v1.1.1
 //               - Torn - Quick Cash Actions (Vault + Trade + Faction) v2.10
@@ -578,14 +578,13 @@ const CD_PRESETS = (() => {
 
     function commitTradeMoney(row) {
         if (!row) return false;
-        let clickable = row.querySelector('input[type="submit"], button[type="submit"]');
+        const SUBMIT = 'input[type="submit"], button[type="submit"]';
+        let clickable = row.querySelector(SUBMIT);
         if (!clickable) {
-            // Preserve the original trade lookup, but never submit the form as a fallback.
-            let up = row.parentElement;
-            for (let depth = 0; depth < 4 && !clickable && up; depth++) {
-                clickable = up.querySelector('input[type="submit"], button[type="submit"]');
-                up = up.parentElement;
-            }
+            // Only the money row's own form, and only if it has exactly one submit button. Never a button elsewhere
+            // on the trade page: the amount stays filled in and you press Torn's button yourself.
+            const form = row.closest('form'), own = form ? form.querySelectorAll(SUBMIT) : [];
+            if (own.length === 1) clickable = own[0];
         }
         if (!clickable || clickable.disabled || clickable.classList?.contains('disabled')) {
             console.warn('[QuickCash] Trade money submit button unavailable; nothing submitted.');

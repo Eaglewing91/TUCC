@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OC Command Centre
 // @namespace    https://www.torn.com/profiles.php?XID=571041
-// @version      4.3.3
+// @version      4.3.4
 // @description  Organized crime toolkit for Torn factions: CPR rules and Join blocking on the crimes page for every member, plus a live OC dashboard, reports, item costs and OC BREACH alerts for leaders.
 // @author       Eaglewing [571041]
 // @homepageURL  https://github.com/Eaglewing91/OC-Command-Centre
@@ -703,16 +703,30 @@
     async function fetchHistory(request, range, signal, progress) {
         const crimes = new Map();
         const windows = [{ from: range.from, to: range.to }];
+        // Torn is replacing `filters` with `sortby` on this endpoint (2027). The current name is used until Torn
+        // turns it down, or stops honouring it; then the new name is used for the rest of the report.
+        let dateField = 'filters';
+        const NOT_ABOUT_FIELDS = [1, 2, 3, 5, 8, 9, 10, 13, 14, 16, 17, 18];   // key, limit, access and server errors
+        const inWindow = (rows, from, to) => rows.every(crime => stamp(crime?.executed_at) != null && crime.executed_at >= from && crime.executed_at <= to);
         let requests = 0;
         async function page(from, to, offset = 0) {
             if (signal?.aborted) throw new Error('Cancelled');
             if (requests >= 500) throw new Error('Request safety limit reached; report is partial. Use a shorter range.');
-            const parameters = { cat: 'completed', filters: 'executed_at', from, to, sort: 'DESC', limit: 100 };
+            const parameters = { cat: 'completed', [dateField]: 'executed_at', from, to, sort: 'DESC', limit: 100 };
             // Normal history retrieval does not rely on offsets. They are only needed if
             // at least 100 crimes share one exact second, which cannot be split further.
             if (offset) parameters.offset = offset;
             requests++;
-            const data = await request('faction/crimes', parameters, signal);
+            let data = null, turnedDown = false;
+            try { data = await request('faction/crimes', parameters, signal); }
+            catch (error) {
+                if (dateField !== 'filters' || !error?.code || NOT_ABOUT_FIELDS.includes(Number(error.code))) throw error;
+                turnedDown = true;
+            }
+            if (dateField === 'filters' && (turnedDown || (Array.isArray(data?.crimes) && !inWindow(data.crimes, from, to)))) {
+                dateField = 'sortby';
+                return page(from, to, offset);
+            }
             if (!Array.isArray(data?.crimes)) throw new Error('Torn did not return a crimes array.');
             const rows = data.crimes;
             if (rows.some(crime => !validId(crime?.id))) throw new Error('Crime records have missing IDs; report would be incomplete.');

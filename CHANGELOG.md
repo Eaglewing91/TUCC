@@ -2,6 +2,20 @@
 
 All dates are 2026. Versions before 0.14.4 were private test builds.
 
+## 0.16.22-tablet · 22 December
+
+**Crime Desk 1.0.3**
+- Arson: Lean (1 fuel) works again on jobs whose only icon is the client's motive.
+- Arson: Collect only shows when Torn's Collect button can be pressed, and a job past its damage limit says so (Over 25%).
+- Pickpocketing: colours and stars follow each mark as it changes what it's doing.
+- Burglary: time left shows on every target.
+
+**Cash Desk 1.1.1**
+- Trades: preset and Offer All Cash buttons only ever press the money box's own button. If it can't be found, the amount is filled in for you to confirm.
+
+**OC Command Centre 4.3.4**
+- Ready for Torn's 2027 change to the crime history API.
+
 ## 0.16.21-tablet · 22 December
 
 **Crime Desk 1.0.2**

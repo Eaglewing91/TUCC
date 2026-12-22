@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Ultimate Command Centre [TUCC]
 // @namespace    eaglewing.torn.tucc
-// @version      0.16.21-tablet
+// @version      0.16.22-tablet
 // @description  One install for Eaglewing's Torn tools: Travel 2.Dough, Torn Pulse, Attack Hybrid Ultimate, RW Energy Guard, OC Command Centre, Recruiting Mastered, OpenMarket (Enhanced), Torn Spectrum, Medal Detector, Lockpick, Cash Desk, Item Pins, Ranked Notes, plus War Room, Crimes Analyst, Company Manager, Market Watcher, Big Al's Watch and Defib. One API engine (shared budget, shared responses, pause on API errors, key in a header), one alerts centre and one TUCC page, opened from its own row in Torn's Areas list. Each module can be switched off.
 // @author       Eaglewing [571041]
 // @match        https://www.torn.com/*
@@ -108,7 +108,7 @@
 const TUCC = (() => {
   'use strict';
   const T_START = performance.now();                          // ms from the page starting to load until Tampermonkey ran TUCC
-  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || "0.16.21-tablet";
+  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || "0.16.22-tablet";
   const CORE = 'tucc_core:';
   const modules = [];
   const state = {}; // id -> { status, error, menus: [] }
@@ -5973,8 +5973,8 @@ TUCC.register({"id": "recruit", "where": "the User List", "home": "/page.php?sid
 
 });
 
-/* ===================== MODULE: OC Command Centre v4.3.3 (original script; TUCC changes listed in the build notes) ===================== */
-TUCC.register({"id": "oc", "where": "every page", "launch": {"host": "eaglewing-oc-command-centre", "hide": "#launcher", "menu": "OC Command Centre / CPR settings", "icon": "◎", "hint": "Organised crimes"}, "name": "OC Command Centre", "short": "OC", "runAt": "idle", "desc": "Faction organised crimes: live overview, CPR helpers on the crimes page, item costs and reports.", "keyStore": "eaglewing_oc_command_centre_v1_key", "keyLevel": "Minimal (faction API access for the live overview)", "tos": {"external": "OC Command Centre: role weights and success chances from <a href=\"https://tornprobability.com/\" target=\"_blank\" rel=\"noopener\">tornprobability.com</a> (scenario and CPR numbers only)"}, "version": "4.3.3", "matches": ["https://www.torn.com/*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
+/* ===================== MODULE: OC Command Centre v4.3.4 (original script; TUCC changes listed in the build notes) ===================== */
+TUCC.register({"id": "oc", "where": "every page", "launch": {"host": "eaglewing-oc-command-centre", "hide": "#launcher", "menu": "OC Command Centre / CPR settings", "icon": "◎", "hint": "Organised crimes"}, "name": "OC Command Centre", "short": "OC", "runAt": "idle", "desc": "Faction organised crimes: live overview, CPR helpers on the crimes page, item costs and reports.", "keyStore": "eaglewing_oc_command_centre_v1_key", "keyLevel": "Minimal (faction API access for the live overview)", "tos": {"external": "OC Command Centre: role weights and success chances from <a href=\"https://tornprobability.com/\" target=\"_blank\" rel=\"noopener\">tornprobability.com</a> (scenario and CPR numbers only)"}, "version": "4.3.4", "matches": ["https://www.torn.com/*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
 
 // OC Command Centre
 // Copyright (c) 2026 Eaglewing [571041]. Released under the MIT licence (see LICENSE).
@@ -6658,16 +6658,30 @@ TUCC.register({"id": "oc", "where": "every page", "launch": {"host": "eaglewing-
     async function fetchHistory(request, range, signal, progress) {
         const crimes = new Map();
         const windows = [{ from: range.from, to: range.to }];
+        // Torn is replacing `filters` with `sortby` on this endpoint (2027). The current name is used until Torn
+        // turns it down, or stops honouring it; then the new name is used for the rest of the report.
+        let dateField = 'filters';
+        const NOT_ABOUT_FIELDS = [1, 2, 3, 5, 8, 9, 10, 13, 14, 16, 17, 18];   // key, limit, access and server errors
+        const inWindow = (rows, from, to) => rows.every(crime => stamp(crime?.executed_at) != null && crime.executed_at >= from && crime.executed_at <= to);
         let requests = 0;
         async function page(from, to, offset = 0) {
             if (signal?.aborted) throw new Error('Cancelled');
             if (requests >= 500) throw new Error('Request safety limit reached; report is partial. Use a shorter range.');
-            const parameters = { cat: 'completed', filters: 'executed_at', from, to, sort: 'DESC', limit: 100 };
+            const parameters = { cat: 'completed', [dateField]: 'executed_at', from, to, sort: 'DESC', limit: 100 };
             // Normal history retrieval does not rely on offsets. They are only needed if
             // at least 100 crimes share one exact second, which cannot be split further.
             if (offset) parameters.offset = offset;
             requests++;
-            const data = await request('faction/crimes', parameters, signal);
+            let data = null, turnedDown = false;
+            try { data = await request('faction/crimes', parameters, signal); }
+            catch (error) {
+                if (dateField !== 'filters' || !error?.code || NOT_ABOUT_FIELDS.includes(Number(error.code))) throw error;
+                turnedDown = true;
+            }
+            if (dateField === 'filters' && (turnedDown || (Array.isArray(data?.crimes) && !inWindow(data.crimes, from, to)))) {
+                dateField = 'sortby';
+                return page(from, to, offset);
+            }
             if (!Array.isArray(data?.crimes)) throw new Error('Torn did not return a crimes array.');
             const rows = data.crimes;
             if (rows.some(crime => !validId(crime?.id))) throw new Error('Crime records have missing IDs; report would be incomplete.');
@@ -16970,8 +16984,8 @@ TUCC.register({"id": "lockpick", "where": "the jail", "home": "/jailview.php", "
 
 });
 
-/* ===================== MODULE: Cash Desk v1.1.0 (original script; TUCC changes listed in the build notes) ===================== */
-TUCC.register({"id": "cashdesk", "where": "your property vault, company funds and trades", "home": "/properties.php", "inline": true, "name": "Cash Desk", "short": "Cash Desk", "runAt": "end", "desc": "Vault and company funds: one-click 25m / 50m / 100m / 250m / 500m deposit and withdraw, plus Deposit All (only what fits in the vault). Trades: Offer All Cash. One click = one press of Torn's own button; it never confirms for you. Reads the page only; no requests.", "keyLevel": "None", "version": "1.1.0", "matches": ["https://www.torn.com/property.php*", "https://www.torn.com/properties.php*", "https://www.torn.com/companies.php*", "https://www.torn.com/trade.php*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
+/* ===================== MODULE: Cash Desk v1.1.1 (original script; TUCC changes listed in the build notes) ===================== */
+TUCC.register({"id": "cashdesk", "where": "your property vault, company funds and trades", "home": "/properties.php", "inline": true, "name": "Cash Desk", "short": "Cash Desk", "runAt": "end", "desc": "Vault and company funds: one-click 25m / 50m / 100m / 250m / 500m deposit and withdraw, plus Deposit All (only what fits in the vault). Trades: Offer All Cash. One click = one press of Torn's own button; it never confirms for you. Reads the page only; no requests.", "keyLevel": "None", "version": "1.1.1", "matches": ["https://www.torn.com/property.php*", "https://www.torn.com/properties.php*", "https://www.torn.com/companies.php*", "https://www.torn.com/trade.php*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
 
 // SAFETY NOTE: The script issues no direct requests and initiates only one
 // native Torn action per manual button click. Whether that native handler sends
@@ -17522,14 +17536,13 @@ const CD_PRESETS = (() => {
 
     function commitTradeMoney(row) {
         if (!row) return false;
-        let clickable = row.querySelector('input[type="submit"], button[type="submit"]');
+        const SUBMIT = 'input[type="submit"], button[type="submit"]';
+        let clickable = row.querySelector(SUBMIT);
         if (!clickable) {
-            // Preserve the original trade lookup, but never submit the form as a fallback.
-            let up = row.parentElement;
-            for (let depth = 0; depth < 4 && !clickable && up; depth++) {
-                clickable = up.querySelector('input[type="submit"], button[type="submit"]');
-                up = up.parentElement;
-            }
+            // Only the money row's own form, and only if it has exactly one submit button. Never a button elsewhere
+            // on the trade page: the amount stays filled in and you press Torn's button yourself.
+            const form = row.closest('form'), own = form ? form.querySelectorAll(SUBMIT) : [];
+            if (own.length === 1) clickable = own[0];
         }
         if (!clickable || clickable.disabled || clickable.classList?.contains('disabled')) {
             console.warn('[QuickCash] Trade money submit button unavailable; nothing submitted.');
@@ -22355,8 +22368,8 @@ if (w.wasOpen()) w.open();
 
 });
 
-/* ===================== MODULE: Crime Desk v1.0.2 (original script; TUCC changes listed in the build notes) ===================== */
-TUCC.register({"id": "crimedesk", "where": "the Crimes page", "home": "/page.php?sid=crimes", "launch": {"menu": "Open Crime Desk", "icon": "☷", "hint": "Crime helpers"}, "name": "Crime Desk", "short": "Crime Desk", "runAt": "start", "native": true, "desc": "Crimes 2.0 helpers for 12 of the 13 crimes on the crime pages: crime morale, pickpocketing mark colours and a moved-row guard, disposal method colours, burglary time left, shoplifting security, arson job difficulty and fire warnings, hustling win or lose calls, scamming best-response hints, and guide links. Highlights and advice only.", "keyStore": "api_key", "keyLevel": "Public (only for shoplifting security and arson item prices; everything else needs no key)", "version": "1.0.2", "matches": ["https://www.torn.com/page.php?sid=crimes*", "https://www.torn.com/loader.php?sid=crimes*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
+/* ===================== MODULE: Crime Desk v1.0.3 (original script; TUCC changes listed in the build notes) ===================== */
+TUCC.register({"id": "crimedesk", "where": "the Crimes page", "home": "/page.php?sid=crimes", "launch": {"menu": "Open Crime Desk", "icon": "☷", "hint": "Crime helpers"}, "name": "Crime Desk", "short": "Crime Desk", "runAt": "start", "native": true, "desc": "Crimes 2.0 helpers for 12 of the 13 crimes on the crime pages: crime morale, pickpocketing mark colours and a moved-row guard, disposal method colours, burglary time left, shoplifting security, arson job difficulty and fire warnings, hustling win or lose calls, scamming best-response hints, and guide links. Highlights and advice only.", "keyStore": "api_key", "keyLevel": "Public (only for shoplifting security and arson item prices; everything else needs no key)", "version": "1.0.3", "matches": ["https://www.torn.com/page.php?sid=crimes*", "https://www.torn.com/loader.php?sid=crimes*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
 
 /*
  * Compliance
@@ -22364,8 +22377,8 @@ TUCC.register({"id": "crimedesk", "where": "the Crimes page", "home": "/page.php
  * - Reads only the crime page you are viewing: its own elements, and the crime data Torn's page
  *   loads for you (page.php?sid=crimesData). The response is read as it passes; it is never changed
  *   and never requested again.
- * - Shoplifting security comes from the Torn API (torn -> shoplifting, Public key) through TUCC's shared
- *   engine, only while the Shoplifting page or this window is open.
+ * - Shoplifting security (torn -> shoplifting) and item values for Arson profit per nerve (torn -> items, once a
+ *   day) come from the Torn API (Public key) through TUCC's shared engine, only while they're needed.
  * - The moved-row guard covers a pickpocketing row for a moment after it moves, so a tap meant for
  *   another row isn't taken. It blocks presses; it never makes one.
  * - Guide links are ordinary links to Torn's wiki that you choose to open.
@@ -22463,7 +22476,7 @@ function crimeSkill() {
 const PP_MIN_SKILL = { 1: 1, 2: 10, 3: 40, 4: 65, 5: 80, 6: 100 };   // skill where each difficulty level becomes reasonable (Pickpocketing guide)
 const rowsIn = (root) => root.querySelectorAll('.crime-option, [class*="crimeOption___"]');
 function markPickpocketing(root) {
-  const now = Date.now();
+  const now = Date.now(), sk = crimeSkill();
   let belowExiting = false;
   for (const row of rowsIn(root)) {
     // Moved-row guard: a row that has just moved (or sits below one leaving) is covered briefly.
@@ -22476,24 +22489,24 @@ function markPickpocketing(root) {
       if (btn) btn.classList.toggle('tcd-guard', !locked && (belowExiting || moved));
       belowExiting = belowExiting || exiting;
     }
-    if (row.dataset.tcdPp) continue;
+    // Marks change what they're doing and Torn reuses rows, so each one is judged again every time.
     const head = row.querySelector('[class*="titleAndProps___"] > *:first-child');
     if (!head) continue;
     const text = head.textContent.trim().toLowerCase();
     const icon = row.querySelector('[class*="timerCircle___"] [class*="icon___"]');
     const pos = icon ? -parseInt(((getComputedStyle(icon).backgroundPositionY || '').match(/-?\d+/) || [''])[0], 10) : NaN;
-    const build = (row.querySelector('[class*="physicalProps___"]') || {}).textContent || '';
-    const b = build.trim().toLowerCase();
+    const b = ((row.querySelector('[class*="physicalProps___"]') || {}).textContent || '').trim().toLowerCase();
     const name = Object.keys(MARKS).find((m) => text.startsWith(m));
-    row.dataset.tcdPp = 'x';
-    if (!name) continue;
-    const [level, acts, builds, best] = MARKS[name];
-    const actOk = acts.some((a) => PP_ICON[a] === pos);
-    const buildOk = builds.some((x) => b.includes(x.toLowerCase()));
-    const sk = crimeSkill(), tooHard = sk != null && sk < PP_MIN_SKILL[level] - 5;
-    row.dataset.tcdPp = actOk && buildOk && !tooHard ? String(level) : 'no';
-    head.classList.add('tcd-pp');
-    if (actOk && buildOk && best && best.some((x) => b.includes(x.toLowerCase()))) row.dataset.tcdBest = '1';
+    let val = 'x', star = false;
+    if (name) {
+      const [level, acts, builds, best] = MARKS[name];
+      const good = acts.some((a) => PP_ICON[a] === pos) && builds.some((x) => b.includes(x.toLowerCase()));
+      val = good && !(sk != null && sk < PP_MIN_SKILL[level] - 5) ? String(level) : 'no';
+      star = val !== 'no' && !!best && best.some((x) => b.includes(x.toLowerCase()));
+    }
+    if (row.dataset.tcdPp !== val) row.dataset.tcdPp = val;
+    if (star) row.dataset.tcdBest = '1'; else delete row.dataset.tcdBest;
+    head.classList.toggle('tcd-pp', !!name);
   }
 }
 
@@ -22549,14 +22562,22 @@ function lifeText(sec) {
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
   return [h >= 1 ? `${h}h ${m}m left` : `${m}m left`, h < 12 ? (h < 3 ? 'r' : 'a') : 'g'];
 }
+// An element's text without the tags we added to it.
+function cleanText(el) {
+  if (!el) return '';
+  let t = '';
+  const visit = (n) => { if (n.nodeType === 3) t += n.textContent; else if (n.nodeType === 1 && !n.classList.contains('tcd-tag') && !n.classList.contains('tcd-life')) n.childNodes.forEach(visit); };
+  visit(el);
+  return t.trim();
+}
 function markBurglary(root) {
   if (!burglary.length) return;
   const now = Math.floor(Date.now() / 1000);
   for (const row of rowsIn(root)) {
     const sec = row.querySelector('[class*="crimeOptionSection"]');
     if (!sec) continue;
-    const mob = (row.querySelector('[class*="title___"]') || {}).textContent || '';
-    const first = sec.firstChild && sec.firstChild.nodeType === 3 ? sec.firstChild.textContent : sec.textContent;
+    const mob = cleanText(row.querySelector('[class*="title___"]'));
+    const first = sec.firstChild && sec.firstChild.nodeType === 3 && sec.firstChild.textContent.trim() ? sec.firstChild.textContent : cleanText(sec.firstElementChild || sec);
     const title = (mob || first || '').trim();
     const p = burglary.find((x) => x.expire && (x.title.trim() === title || (x.mobileTitle && x.mobileTitle.trim() === title)));
     let tag = sec.querySelector('.tcd-life');
@@ -22610,6 +22631,11 @@ function markShoplifting(root) {
  * 1 to 5, from the Arson guide's quick reference sheet on the Torn forums. */
 const ARSON_LOC = { 'Bazaar': '24', 'Beach Hut': '35', 'Firework Store': '20', 'Fishing Hut': '55', 'Forgery Workshop': '53', 'Hunting Lodge': '54', 'Lifeguard Hut': '34', 'Mobile Home': '34', 'Restroom': '31', 'Self Storage Container': '43', 'Shack': '45', 'Tool Shed': '35', 'Yurt': '35', 'Adult Store': '23', 'Apartment': '13', 'Arcade': '24', 'Barbershop': '22', 'Bookies': '14', 'Bordello': '34', 'Bungalow': '33', 'Cafe': '34', 'Candle Shop': '25', 'Chiropractors Office': '22', 'Cleaning Agency': '33', 'Clock Tower': '14', 'Clothing Store': '14', 'Community Center': '14', 'Cottage': '44', 'Cyber Cafe': '12', 'Dental Surgery': '20', 'Detective Agency': '23', 'Diner': '43', 'Drugs Lab': '34', 'Flower Shop': '23', 'Funeral Parlor': '34', 'Game Shop': '22', 'Gas Station': '25', 'Hair Salon': '22', 'Hardware Store': '34', 'Homeless Camp': '24', 'Jewelry Store': '23', 'Lingerie Store': '23', 'Liquor Store': '24', 'Loanshark Office': '23', 'Mechanic Shop': '34', 'Music Store': '23', 'Pharmacy': '23', 'Police Safehouse': '23', 'Printing Store': '25', 'Suburban Home': '33', 'Tattoo Parlor': '24', 'Toy Shop': '24', 'Travel Agent': '13', 'Art Gallery': '24', 'Bank': '12', 'Barn': '00', 'Bowling Alley': '14', 'Car Showroom': '24', 'Car Wash': '32', 'Cinema': '15', 'Distillery': '45', 'Farmhouse': '54', 'Fire Station': '21', 'Furniture Store': '35', 'Grocery Store': '23', 'Gym': '12', 'Laboratory': '53', 'Lakehouse': '43', 'Law Firm': '23', 'Library': '35', 'Medical Center': '23', 'Motorcycle Club': '44', 'Newspaper Office': '14', 'Nightclub': '14', 'Office Block': '13', 'Penthouse': '13', 'Pest Control Hub': '24', 'Police Station': '13', 'Private Security': '22', 'Pub': '24', 'Recording Studio': '44', 'Restaurant': '14', 'Strip Club': '13', 'Subway': '23', 'Townhouse': '23', 'Ad Agency': '13', 'Arms Warehouse': '45', 'Bus Terminal': '12', 'Chemical Plant': '55', 'Church': '34', 'College': '23', 'Fertilizer Plant': '55', 'Hotel': '24', 'Luxury Villa': '43', 'Manor House': '43', 'Paper Mill': '45', 'Post Office': '24', 'Raceway': '25', 'Ranch': '54', 'Recycling Facility': '45', 'Slaughterhouse': '42', 'Supermarket': '24', 'Theater': '25', 'Warehouse': '44', 'Aircraft Hangar': '55', 'Casino': '14', 'Castle': '52', 'Cruise Line': '14', 'Data Center': '51', 'Electrical Substation': '41', 'Factory': '44', 'Foundry': '42', 'Hospital': '13', 'Palace': '53', 'Shopping Mall': '14', 'Sports Arena': '14', 'TV Studio': '23', 'Waste Facility': '55' };
 const CREW_SEC = [30, 60, 120, 240, 480], BURN_RATE = [0.4, 0.8, 1.2, 1.6, 2.0];
+// Icons that only say why the client wants the fire. Every other icon is a condition on the job.
+const ARSON_MOTIVES = new Set(['vendetta', 'business', 'emotional', 'intimidation', 'cover-up', 'criminal', 'superstition', 'ideological', 'redevelopment', 'fraud']);
+const arsonConditions = (list) => list.map((x) => String(x).trim()).filter((x) => x && !ARSON_MOTIVES.has(x.toLowerCase()));
+// A burn level or fuel type is asked for, but the icon's text doesn't say which.
+const arsonUnclear = (list, r) => { const t = list.join(' | '); return (/minimum damage|maximum damage|damage range/i.test(t) && r.min == null && r.max == null) || (/specific accelerant/i.test(t) && !r.only); };
 function arsonReqs(list) {
   const t = list.join(' | '), num = (re) => { const m = re.exec(t); return m ? +m[1] : null; };
   const rng = /between (\d+)\D+?(\d+)/i.exec(t);
@@ -22646,8 +22672,8 @@ function arsonJob(title, areas, reqList) {
   const r = arsonReqs(reqList);
   const code = ARSON_LOC[title];
   let c = 'g', head = 'Easy', reach = 100, hard = false;
-  if ((!code || code[0] === '0') && (r.total || r.min != null)) { c = 'n'; head = '?'; }
-  if (code && code[0] !== '0') {
+  if (((!code || code[0] === '0') && (r.total || r.min != null)) || arsonUnclear(reqList, r)) { c = 'n'; head = '?'; }
+  if (head !== '?' && code && code[0] !== '0') {
     const crew = CREW_SEC[code[0] - 1], rate = BURN_RATE[code[1] - 1], need = r.total ? 100 : r.min;
     reach = Math.min(100, Math.round(crew * rate));
     if (r.max != null) { c = 'a'; head = r.min != null ? r.min + '–' + r.max + '%' : 'Under ' + r.max + '%'; }
@@ -22964,13 +22990,16 @@ function arsonProfit(r) {
   const k = Math.abs(v) >= 1000 ? (v / 1000).toFixed(Math.abs(v) >= 10000 ? 0 : 1).replace(/\.0$/, '') + 'k' : String(Math.round(v));
   return { v, text: (priced && !r.est ? '' : '~') + '$' + k + '/N', nerve };
 }
-function arsonFire(row) {
+const btnOff = (b) => b.disabled || b.getAttribute('aria-disabled') === 'true' || /disabled/i.test(String(b.className));
+function arsonFire(row, max) {
   const fm = row.querySelector('[class*="fireMeter"]'), lab = fm ? fm.getAttribute('aria-label') || '' : '';
   const hot = ((/(yellow|orange|red)/i.exec(lab) || [])[1] || '').toLowerCase();
   // Alight if the meter names an intensity, or Torn's own row says so: damage on the meter, or a Stoke / Dampen button.
   const dmg = parseInt(((row.querySelector('[class*="percentInFront"]') || {}).textContent || '').replace(/[^\d]/g, ''), 10) || 0;
   const acting = [...row.querySelectorAll('button')].some((b) => /^\s*(stoke|dampen)\b/i.test(b.textContent || b.getAttribute('aria-label') || ''));
-  if ([...row.querySelectorAll('button')].some((b) => /^\s*collect\b/i.test(b.textContent || b.getAttribute('aria-label') || ''))) return { c: 'g', text: 'Collect', done: true };
+  if (max != null && dmg > max) return { c: 'r', text: 'Over ' + max + '%', done: true };
+  const col = [...row.querySelectorAll('button')].find((b) => /^\s*collect\b/i.test(b.textContent || b.getAttribute('aria-label') || ''));
+  if (col && !btnOff(col)) return { c: 'g', text: 'Collect', done: true };
   if (!hot && !dmg && !acting) return null;
   const fl = row.querySelector('[class*="flame"]'), mo = /momentum(\d+)/.exec(fl ? String(fl.className) : '');
   const rs = (row.querySelector('[class*="responderStatus"]') || { getAttribute: () => '' }).getAttribute('aria-label') || '';
@@ -22978,7 +23007,7 @@ function arsonFire(row) {
   if (hot === 'red') return { c: 'r', text: 'Wait' };
   if (here || crew >= 4) return { c: 'r', text: 'Leave it' };
   if (mo && +mo[1] >= 3) return { c: 'a', text: 'Wait' };
-  return { c: 'g', text: 'Safe to stoke' };
+  return { c: 'g', text: col ? 'Let it burn' : 'Safe to stoke' };   // Collect greyed out: nothing to press yet
 }
 // Tags sit in the empty space to the right of the job name. Where the name leaves no room
 // (narrow screens), they go on the picture instead.
@@ -23077,17 +23106,17 @@ function markArson(root) {
       job = { title, story: sc ? sc.textContent.trim() : '', areas: parseInt((/slots(\d+)/.exec(String((row.querySelector('[class*="fireMeter"]') || {}).className || '')) || [])[1], 10) || 1,
         reqs: [...row.querySelectorAll('[class*="requestIcon"][aria-label]')].map((e) => e.getAttribute('aria-label')) };
     }
-    const rec = arsonRecipe(job.story), fire = arsonFire(row);
+    const rec = arsonRecipe(job.story), fire = arsonFire(row, arsonReqs(job.reqs).max);
     let res;
     if (fire && !fire.done && fire.c === 'g' && !(rec && (rec.stoke || rec.damp))) fire.text = 'Let it burn';
-    if (fire && fire.done) res = { c: 'g', text: 'Collect', plan: '' };
+    if (fire && fire.done) res = { c: fire.c, text: fire.text, plan: '' };
     else if (fire) res = { c: fire.c, text: fire.text, plan: rec ? [rec.stoke, rec.damp].filter(Boolean).join('\n') : '' };
     else {
       res = arsonJob(job.title, job.areas, job.reqs);
       // Lean: a job with no burn target, fuel rule or stoke step needs just 1 fuel. Max payout: the tested recipe.
-      // Lean only on jobs with no requirement at all; anything the client asks for gets the tested recipe.
-      const lean = S.arsonMode !== 'max' && rec && res.simple && !job.reqs.length && !rec.stoke && !rec.damp;
-      if (lean) { if (rec.ev) res.plan = 'Plant ' + rec.ev + '\n' + res.plan; if (S.arsonPpn) res.text += ' · ' + arsonLean(rec.raw).text; }
+      // Only on jobs with no condition (motives and planted evidence are fine); anything else gets the tested recipe.
+      const lean = S.arsonMode !== 'max' && rec && res.simple && !arsonConditions(job.reqs).some((x) => !/evidence/i.test(x)) && !rec.stoke && !rec.damp;
+      if (lean) { if (rec.ev) res.plan = 'Plant ' + rec.ev + '\n' + res.plan.replace(/^Plant, /, ''); if (S.arsonPpn) res.text += ' · ' + arsonLean(rec.raw).text; }
       else if (rec) { res.plan = rec.lines.join('\n'); if (S.arsonPpn) res.text += ' · ' + rec.ppn.text; }
     }
     tagRow(row, 'tcd-ar', res);

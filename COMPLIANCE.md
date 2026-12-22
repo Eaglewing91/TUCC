@@ -1,8 +1,8 @@
 # TUCC compliance record
 
-First full check: v0.10.7-tablet (2 November 2026). Last updated: **v0.16.21-tablet (22 December 2026)**.
+First full check: v0.10.7-tablet (2 November 2026). Last updated: **v0.16.22-tablet (22 December 2026)**.
 
-## Current status: v0.16.21
+## Current status: v0.16.22
 
 | Check (tested on 10 mock Torn pages, 5 simulated minutes each, every module on) | Result |
 |---|---|
@@ -13,7 +13,7 @@ First full check: v0.10.7-tablet (2 November 2026). Last updated: **v0.16.21-tab
 | Hidden tabs | No API calls from any module while the tab is hidden (0 in 5 simulated minutes on every page). Each checks once when you come back to the tab. |
 | Torn says slow down | An API error for too many requests, or an HTTP 429, 502, 503 or 504 reply, pauses every module and tab (60 seconds for 429, 30 for the others, longer if Torn's reply says so). |
 | War Room BSP stats column (new, off by default) | Tested with and without BSP data present: reads Battle Stats Predictor's saved predictions from the browser's storage for torn.com; makes no request for it; leaves that data unchanged; does not read the BSP key; copies nothing into TUCC's storage. Offered only when BSP is set up in the browser. |
-| Modules | 20. Removed since the first check: Stock Ledger, Mugger Manager, Attack Interceptor Pro, Armoury & Vault Tracker, Combat Desk (their saved data is cleared automatically). Added: TORN Auction Price Checker, Big Al's Watch, Defib. |
+| Modules | 21. Removed since the first check: Stock Ledger, Mugger Manager, Attack Interceptor Pro, Armoury & Vault Tracker, Combat Desk (their saved data is cleared automatically). Added: TORN Auction Price Checker, Big Al's Watch, Defib. |
 
 ### Torn PDA (new in v0.14.0)
 
@@ -127,6 +127,6 @@ Two passes: a scan of every network call, scripted click, navigation and timer i
 | Arson recipes | Built into the script (data from Torn Arsonist's Ledger, MIT). TUCC does not contact that script's site or any other outside site for them. |
 | Arson and Hustling | Read only from the page you are viewing (job rows, fire meter, audience bars) and the crime data Torn's page loads. Tags only; they never place, stoke, bet or click. |
 | Moved-row guard | A pickpocketing row that just moved is covered for about a second so a tap doesn't land on the wrong mark. It only blocks; it never acts. |
-| Torn API | Shoplifting security only: `torn/shoplifting` (Public key, through the shared engine, kept 30 seconds), with shop names from `torn/crimes` and `torn/{id}/subcrimes`. Nothing on the other crimes. |
+| Torn API | Two uses, both with a Public key through the shared engine. Shoplifting security: `torn/shoplifting` (kept 30 seconds), with shop names from `torn/crimes` and `torn/{id}/subcrimes`. Arson profit per nerve: item values from `torn/items` (once a day). Nothing on the other crimes. |
 | Outside links | A Guide link to wiki.torn.com for the crime you are on. No outside requests, no WebSockets. |
-| Left out on purpose | Anything that picks or presses for you: scamming solvers, quick-commit buttons, disposal auto-selectors, alerts from background tabs. |
+| Left out on purpose | Anything that picks or presses for you: responses sent on hover or by a script, quick-commit buttons, disposal auto-selectors, alerts from background tabs. |
