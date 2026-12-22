@@ -2,6 +2,11 @@
 
 All dates are 2026. Versions before 0.14.4 were private test builds.
 
+## 0.16.20-tablet · 22 December
+
+**Crime Desk 1.0.1**
+- Tags always sit inside the box that holds the job or target name, at its right edge, on every crime. They no longer land on the picture or over other parts of the row.
+
 ## 0.16.19-tablet · 21 December
 
 **Attack Hybrid Ultimate 3.7.4**

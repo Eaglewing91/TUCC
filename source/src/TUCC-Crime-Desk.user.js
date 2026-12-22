@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Crime Desk
 // @namespace    eaglewing.torn.tucc.crimedesk
-// @version      1.0.0
+// @version      1.0.1
 // @description  Crimes 2.0 helpers on the crime pages: crime morale, pickpocketing mark colours and a moved-row guard, disposal method colours, burglary target expiry, shoplifting security, arson job difficulty and fire warnings, hustling win or lose calls, scamming best-response hints, and guide links. Highlights and advice only: never commits crimes for you.
 // @author       Eaglewing [571041]
 // @match        https://www.torn.com/page.php?sid=crimes*
@@ -632,10 +632,15 @@ function arsonFire(row) {
 }
 // Tags sit in the empty space to the right of the job name. Where the name leaves no room
 // (narrow screens), they go on the picture instead.
-function textRight(el, skip) {
+function textRight(el, skip) {   // right edge of the text itself, not of the boxes around it
   let right = 0;
   const rg = document.createRange();
-  for (const ch of el.childNodes || el.children) { if (ch === skip || (ch.classList && (ch.classList.contains('tcd-tag') || ch.classList.contains('tcd-life')))) continue; if (ch.nodeType === 3) { if (!ch.textContent.trim()) continue; rg.selectNode(ch); } else if (ch.nodeType === 1) rg.selectNodeContents(ch); else continue; const r = rg.getBoundingClientRect(); if (r.width) right = Math.max(right, r.right); }
+  const visit = (n) => {
+    if (n === skip || (n.classList && (n.classList.contains('tcd-tag') || n.classList.contains('tcd-life')))) return;
+    if (n.nodeType === 3) { if (!n.textContent.trim()) return; rg.selectNodeContents(n); for (const r of rg.getClientRects()) if (r.width) right = Math.max(right, r.right); }
+    else if (n.nodeType === 1) for (const c of n.childNodes) visit(c);
+  };
+  for (const ch of el.childNodes || el.children) visit(ch);
   return right;
 }
 // Is something drawn at this point of the row? (Our own tags let clicks through, so they're never hit.)
@@ -664,11 +669,27 @@ function tagRow(row, cls, res, anchor) {
   // Beside the name: find the empty stretch between the end of the name and the next thing actually drawn
   // in the row (text, a picture, an icon, a button), by looking at what is on screen there.
   const rr = row.getBoundingClientRect();
-  if (rr.bottom < 0 || rr.top > window.innerHeight || !rr.width) return;   // off screen: placed when it scrolls into view
+  const inBox = side && side !== row && /titleSection|flexGrow/.test(String(side.className));
+  if (!inBox && (rr.bottom < 0 || rr.top > window.innerHeight || !rr.width)) return;   // off screen: placed when it scrolls into view
   const name = side && (side.querySelector('[class*="titleAndScenario"]') || side);
   const key = html + '|' + Math.round(rr.width) + '|' + Math.round(rr.left) + '|' + (name ? Math.round(name.getBoundingClientRect().right) : 0) + '|' + row.childElementCount;
-  if (tag._k === key && tag.parentElement === row && !tag.classList.contains('tcd-wait')) return;
+  if (tag._k === key && tag.parentElement && !tag.classList.contains('tcd-wait')) return;
   tag._k = key;
+  // A title box (Torn's own "titleSection", the stretchy box that holds the name): the tag always lives inside
+  // it, at its right edge, and wraps to the room the name leaves. It never moves out onto other parts of the row.
+  if (inBox) {
+    const sr = side.getBoundingClientRect();
+    const tr0 = name === side ? textRight(side, tag) : textRight({ children: [name] }, tag);
+    const room0 = Math.floor(sr.right - 6 - Math.max(tr0, sr.left) - 8);
+    const mw0 = Math.max(64, Math.min(room0, 170)) + 'px';
+    if (tag.style.maxWidth !== mw0) tag.style.maxWidth = mw0;
+    if (tag.style.right !== '6px') tag.style.right = '6px';
+    tag.classList.add('tcd-side');
+    tag.classList.remove('tcd-wait');
+    if (getComputedStyle(side).position === 'static' && !side.classList.contains('tcd-rel')) side.classList.add('tcd-rel');
+    if (tag.parentElement !== side) side.appendChild(tag);
+    return;
+  }
   let span = 0, endX = 0;
   if (name) {
     const tr = name === side ? textRight(side, tag) : textRight({ children: [name] }, tag);
@@ -1540,7 +1561,7 @@ button[data-tcd-risk="unsafe"]{box-shadow:inset 0 0 0 2px #f59f00!important}butt
 button[data-tcd-risk="dangerous"]{box-shadow:inset 0 0 0 2px #f03e3e!important}
 .tcd-opts{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;margin-bottom:8px}.tcd-opt{display:flex;align-items:center;gap:8px;margin:4px 0}.tcd-opt select{margin-left:auto}
 .tcd-fg{margin:8px 0}.tcd-fg summary{cursor:pointer;font-weight:700}.tcd-fg table{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:6px;font-size:11px}.tcd-fg th:first-child,.tcd-fg td:first-child{width:28%}.tcd-fg tr.tcd-n td{border-top:0 !important;padding-top:0 !important}.tcd-fg th{font-weight:400;opacity:.7;text-align:left;padding:2px 4px;font-size:10px}.tcd-fg td{padding:3px 4px;border-top:1px solid #8883;vertical-align:middle}.tcd-fg small{opacity:.7}.tcd-b{position:relative}.tcd-b i{display:block;height:6px;border-radius:3px;min-width:2px}.tcd-b u{text-decoration:none;font-size:10px;opacity:.8}
-.tcd-wait{visibility:hidden}.tcd-rel{position:relative}.tcd-pick{outline:2px solid var(--tucc-good,#4ade80) !important;outline-offset:1px;border-radius:4px}.tcd-pick.tcd-dim{outline-color:var(--tucc-dim,#a1a1aa) !important}.tcd-tag{position:absolute;left:3px;bottom:3px;z-index:2;pointer-events:none;padding:2px 7px;border-radius:var(--tucc-r2,8px);font:600 10px/13px var(--tucc-font,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif);color:var(--tucc-text,#f4f4f5);background:var(--tucc-s1,#18181b);border:1px solid var(--tucc-line,#3a3a42);border-left:3px solid var(--tucc-dim,#a1a1aa);white-space:nowrap;max-width:104px;box-shadow:0 2px 6px #0006}.tcd-tag[data-c=g]{border-left-color:var(--tucc-good,#4ade80);color:var(--tucc-good,#4ade80)}.tcd-tag[data-c=a]{border-left-color:var(--tucc-warn,#fbbf24);color:var(--tucc-warn,#fbbf24)}.tcd-tag[data-c=r]{border-left-color:var(--tucc-bad,#fda4af);color:var(--tucc-bad,#fda4af)}.tcd-tag[data-c=n]{color:var(--tucc-muted,#c9c9d1)}.tcd-tag b{display:block;font-weight:500;white-space:normal;color:var(--tucc-text,#f4f4f5)}.tcd-hu{left:auto;right:3px;top:3px;bottom:auto}.tcd-tag.tcd-side{left:auto;bottom:auto;right:8px;top:50%;transform:translateY(-50%);text-align:right;border-left-width:1px;border-right:3px solid var(--tucc-dim,#a1a1aa)}.tcd-side[data-c=g]{border-left-color:var(--tucc-line,#3a3a42);border-right-color:var(--tucc-good,#4ade80)}.tcd-side[data-c=a]{border-left-color:var(--tucc-line,#3a3a42);border-right-color:var(--tucc-warn,#fbbf24)}.tcd-side[data-c=r]{border-left-color:var(--tucc-line,#3a3a42);border-right-color:var(--tucc-bad,#fda4af)}.tcd-side b{white-space:normal}
+.tcd-wait{visibility:hidden}.tcd-rel{position:relative}.tcd-pick{outline:2px solid var(--tucc-good,#4ade80) !important;outline-offset:1px;border-radius:4px}.tcd-pick.tcd-dim{outline-color:var(--tucc-dim,#a1a1aa) !important}.tcd-tag{position:absolute;left:3px;bottom:3px;z-index:2;pointer-events:none;padding:2px 7px;border-radius:var(--tucc-r2,8px);font:600 10px/13px var(--tucc-font,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif);color:var(--tucc-text,#f4f4f5);background:var(--tucc-s1,#18181b);border:1px solid var(--tucc-line,#3a3a42);border-left:3px solid var(--tucc-dim,#a1a1aa);white-space:nowrap;max-width:104px;box-shadow:0 2px 6px #0006}.tcd-tag[data-c=g]{border-left-color:var(--tucc-good,#4ade80);color:var(--tucc-good,#4ade80)}.tcd-tag[data-c=a]{border-left-color:var(--tucc-warn,#fbbf24);color:var(--tucc-warn,#fbbf24)}.tcd-tag[data-c=r]{border-left-color:var(--tucc-bad,#fda4af);color:var(--tucc-bad,#fda4af)}.tcd-tag[data-c=n]{color:var(--tucc-muted,#c9c9d1)}.tcd-tag b{display:block;font-weight:500;white-space:normal;color:var(--tucc-text,#f4f4f5)}.tcd-hu{left:auto;right:3px;top:3px;bottom:auto}.tcd-tag.tcd-side{left:auto;bottom:auto;right:8px;top:50%;transform:translateY(-50%);text-align:right;border-left-width:1px;border-right:3px solid var(--tucc-dim,#a1a1aa)}.tcd-side[data-c=g]{border-left-color:var(--tucc-line,#3a3a42);border-right-color:var(--tucc-good,#4ade80)}.tcd-side[data-c=a]{border-left-color:var(--tucc-line,#3a3a42);border-right-color:var(--tucc-warn,#fbbf24)}.tcd-side[data-c=r]{border-left-color:var(--tucc-line,#3a3a42);border-right-color:var(--tucc-bad,#fda4af)}.tcd-side b{white-space:normal}.tcd-side{line-height:12px}
 .tcd-life{display:inline-block;margin-left:6px;padding:0 6px;border-radius:var(--tucc-r2,8px);font:600 10px/15px var(--tucc-font,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif);color:var(--tucc-good,#4ade80);background:var(--tucc-s1,#18181b);border:1px solid var(--tucc-line,#3a3a42)}
 .tcd-life[data-c="a"]{color:var(--tucc-warn,#fbbf24)}.tcd-life[data-c="r"]{color:var(--tucc-bad,#fda4af)}
 [data-tcd-open="1"]{box-shadow:inset 3px 0 0 #37b24d}

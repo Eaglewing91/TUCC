@@ -2,7 +2,7 @@
 
 One userscript for Torn that bundles Eaglewing's Torn tools (20 modules, including WinterValor's TORN Auction Price Checker, with his permission) behind one key screen, one dark theme (in five accent colours: Red, Blue, Purple, Teal and Graphite) and one shared Torn API engine.
 
-Version **0.16.19-tablet** · by **Eaglewing [571041]** · licence **GPL-3.0-or-later** · for Tampermonkey and Torn PDA (PDA support is new; 0.14.5 fixes a fault that stopped TUCC loading in PDA at all).
+Version **0.16.20-tablet** · by **Eaglewing [571041]** · licence **GPL-3.0-or-later** · for Tampermonkey and Torn PDA (PDA support is new; 0.14.5 fixes a fault that stopped TUCC loading in PDA at all).
 
 **[Install TUCC](https://raw.githubusercontent.com/Eaglewing91/TUCC/main/TUCC.user.js)** · [Changelog](CHANGELOG.md) · [Terms of Service](TOS.md) · [Compliance record](COMPLIANCE.md) · [Credits](CREDITS.md)
 
@@ -78,7 +78,7 @@ These never call the Torn API and need no key. They work only with the page you 
 |---|---|---|---|---|
 | **Travel 2.Dough** | 1.9.6 | every page | Public (Minimal adds travel status, energy, cooldowns, perks, your Business Class Ticket count and hunting skill; Limited adds exact restock times from your Stock Analysis reports) | Travel 2.0 trip planner: best trips, exports and imports, item market prices, restock times, bazaars, Travel Agency and market badges. |
 | **Recruiting Mastered (Experimental)** | 0.1.9-experimental | the User List | Public | User List and company pages: Working Stats badge, local Contacted tick and one-click mail icon per player. |
-| **Crime Desk** | 1.0.0 | the Crimes page | Public (only for shoplifting security and arson item prices; everything else needs no key) | Crimes 2.0 helpers: crime morale, pickpocketing mark colours and a cover on rows that just moved, disposal method colours, burglary time left, shoplifting shops with security down, arson job difficulty and fire warnings, hustling win or lose calls, scamming best response for each target, and a guide link. Highlights only: it never commits a crime. |
+| **Crime Desk** | 1.0.1 | the Crimes page | Public (only for shoplifting security and arson item prices; everything else needs no key) | Crimes 2.0 helpers: crime morale, pickpocketing mark colours and a cover on rows that just moved, disposal method colours, burglary time left, shoplifting shops with security down, arson job difficulty and fire warnings, hustling win or lose calls, scamming best response for each target, and a guide link. Highlights only: it never commits a crime. |
 | **OC Command Centre** | 4.3.3 | every page | Minimal (faction API access for the live overview) | Faction organised crimes: live overview, CPR helpers on the crimes page, item costs and reports. |
 | **Torn Pulse** | 2.11.0 | every page | Limited | Advisor and alerts: cooldown, booster and medical alerts, unused refills before the Torn day ends, growth advice, and gym training with Baldr's, Hank's or a custom stat ratio (Steadfast and other perks included, specialist gyms guarded, only gyms you have unlocked). |
 | **RW Energy Guard** | 0.4.0 | the gym | Public | Gym: asks you to confirm before training while your faction has a ranked war pending, to protect stacked energy. |
