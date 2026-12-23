@@ -2,6 +2,11 @@
 
 All dates are 2026. Versions before 0.14.4 were private test builds.
 
+## 0.17.1-tablet · 23 December
+
+**Crime Desk 1.0.4**
+- Cracking: tags always sit beside the target's name. They no longer land on the Crack button.
+
 ## 0.17.0-tablet · 22 December
 
 **All of TUCC now uses Torn API v2**

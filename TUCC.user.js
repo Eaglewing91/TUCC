@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Ultimate Command Centre [TUCC]
 // @namespace    eaglewing.torn.tucc
-// @version      0.17.0-tablet
+// @version      0.17.1-tablet
 // @description  One install for Eaglewing's Torn tools: Travel 2.Dough, Torn Pulse, Attack Hybrid Ultimate, RW Energy Guard, OC Command Centre, Recruiting Mastered, OpenMarket (Enhanced), Torn Spectrum, Medal Detector, Lockpick, Cash Desk, Item Pins, Ranked Notes, plus War Room, Crimes Analyst, Company Manager, Market Watcher, Big Al's Watch and Defib. One API engine (shared budget, shared responses, pause on API errors, key in a header), one alerts centre and one TUCC page, opened from its own row in Torn's Areas list. Each module can be switched off.
 // @author       Eaglewing [571041]
 // @match        https://www.torn.com/*
@@ -107,7 +107,7 @@
 const TUCC = (() => {
   'use strict';
   const T_START = performance.now();                          // ms from the page starting to load until Tampermonkey ran TUCC
-  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || "0.17.0-tablet";
+  const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || "0.17.1-tablet";
   const CORE = 'tucc_core:';
   const modules = [];
   const state = {}; // id -> { status, error, menus: [] }
@@ -22407,8 +22407,8 @@ if (w.wasOpen()) w.open();
 
 });
 
-/* ===================== MODULE: Crime Desk v1.0.3 (original script; TUCC changes listed in the build notes) ===================== */
-TUCC.register({"id": "crimedesk", "where": "the Crimes page", "home": "/page.php?sid=crimes", "launch": {"menu": "Open Crime Desk", "icon": "☷", "hint": "Crime helpers"}, "name": "Crime Desk", "short": "Crime Desk", "runAt": "start", "native": true, "desc": "Crimes 2.0 helpers for 12 of the 13 crimes on the crime pages: crime morale, pickpocketing mark colours and a moved-row guard, disposal method colours, burglary time left, shoplifting security, arson job difficulty and fire warnings, hustling win or lose calls, scamming best-response hints, and guide links. Highlights and advice only.", "keyStore": "api_key", "keyLevel": "Public (only for shoplifting security and arson item prices; everything else needs no key)", "version": "1.0.3", "matches": ["https://www.torn.com/page.php?sid=crimes*", "https://www.torn.com/loader.php?sid=crimes*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
+/* ===================== MODULE: Crime Desk v1.0.4 (original script; TUCC changes listed in the build notes) ===================== */
+TUCC.register({"id": "crimedesk", "where": "the Crimes page", "home": "/page.php?sid=crimes", "launch": {"menu": "Open Crime Desk", "icon": "☷", "hint": "Crime helpers"}, "name": "Crime Desk", "short": "Crime Desk", "runAt": "start", "native": true, "desc": "Crimes 2.0 helpers for 12 of the 13 crimes on the crime pages: crime morale, pickpocketing mark colours and a moved-row guard, disposal method colours, burglary time left, shoplifting security, arson job difficulty and fire warnings, hustling win or lose calls, scamming best-response hints, and guide links. Highlights and advice only.", "keyStore": "api_key", "keyLevel": "Public (only for shoplifting security and arson item prices; everything else needs no key)", "version": "1.0.4", "matches": ["https://www.torn.com/page.php?sid=crimes*", "https://www.torn.com/loader.php?sid=crimes*"]}, function (GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_xmlhttpRequest, GM_addStyle, GM_registerMenuCommand, GM_notification, GM, GM_info, unsafeWindow, window, XMLHttpRequest, fetch, tucc, alert, confirm, prompt) {
 
 /*
  * Compliance
@@ -23074,22 +23074,22 @@ function solidAt(x, y, row) {
   for (const n of e.childNodes) { if (n.nodeType !== 3 || !n.textContent.trim()) continue; rg.selectNode(n); for (const r of rg.getClientRects()) if (x >= r.left - 2 && x <= r.right + 2 && y >= r.top - 2 && y <= r.bottom + 2) return true; }
   return false;
 }
-function tagRow(row, cls, res, anchor) {
-  const side = anchor || row.querySelector('[class*="titleSection"]');
+function tagRow(row, cls, res, anchor, box) {   // box: the section the tag must stay inside, when the caller knows it
+  const side = box || anchor || row.querySelector('[class*="titleSection"]');
   let tag = row.querySelector('.' + cls);
   if (!res) { if (tag) tag.remove(); return; }
   if (!tag) { tag = document.createElement('span'); tag.className = 'tcd-tag ' + cls; }
   const html = esc(res.text) + (res.plan ? res.plan.split('\n').map((l) => '<b>' + esc(l) + '</b>').join('') : '');
-  if (tag.innerHTML !== html) tag.innerHTML = html;
+  if (tag._h !== html) { tag._h = html; tag._k = ''; tag.innerHTML = html; }
   tag.dataset.c = res.c;
   if (!tag.parentElement) { tag.classList.add('tcd-wait'); row.appendChild(tag); }
   if (getComputedStyle(row).position === 'static' && !row.classList.contains('tcd-rel')) row.classList.add('tcd-rel');
   // Beside the name: find the empty stretch between the end of the name and the next thing actually drawn
   // in the row (text, a picture, an icon, a button), by looking at what is on screen there.
   const rr = row.getBoundingClientRect();
-  const inBox = side && side !== row && /titleSection|flexGrow/.test(String(side.className));
+  const inBox = side && side !== row && (!!box || /titleSection|flexGrow/.test(String(side.className)));
   if (!inBox && (rr.bottom < 0 || rr.top > window.innerHeight || !rr.width)) return;   // off screen: placed when it scrolls into view
-  const name = side && (side.querySelector('[class*="titleAndScenario"]') || side);
+  const name = (box && anchor) || (side && (side.querySelector('[class*="titleAndScenario"]') || side));
   const key = html + '|' + Math.round(rr.width) + '|' + Math.round(rr.left) + '|' + (name ? Math.round(name.getBoundingClientRect().right) : 0) + '|' + row.childElementCount;
   if (tag._k === key && tag.parentElement && !tag.classList.contains('tcd-wait')) return;
   tag._k = key;
@@ -23099,6 +23099,10 @@ function tagRow(row, cls, res, anchor) {
     const sr = side.getBoundingClientRect();
     const tr0 = name === side ? textRight(side, tag) : textRight({ children: [name] }, tag);
     const room0 = Math.floor(sr.right - 6 - Math.max(tr0, sr.left) - 8);
+    // No room beside the name (narrow screens): the short version goes underneath it instead.
+    const low = !!res.short && room0 < 84, want = low ? esc(res.short) : html;
+    if (tag.innerHTML !== want) tag.innerHTML = want;
+    tag.classList.toggle('tcd-low', low);
     const mw0 = Math.max(64, Math.min(room0, 170)) + 'px';
     if (tag.style.maxWidth !== mw0) tag.style.maxWidth = mw0;
     if (tag.style.right !== '6px') tag.style.right = '6px';
@@ -23931,6 +23935,12 @@ function adviseBootlegging(root) {
 
 // [skill needed, encryption layers, reward low, reward high] per target type (Torn wiki, Cracking).
 const CRACK = { colleague: [0, 0, 10, 30], 'ex-boyfriend': [0, 0, 10, 30], 'ex-girlfriend': [0, 0, 10, 30], 'ex-husband': [0, 0, 10, 30], 'ex-wife': [0, 0, 10, 30], friend: [0, 0, 10, 25], informant: [0, 0, 30, 50], juror: [0, 0, 30, 50], neighbor: [0, 0, 10, 25], 'online adversary': [0, 0, 10, 30], 'romantic interest': [0, 0, 10, 30], doctor: [30, 0, 35, 140], judge: [30, 0, 40, 99.6], hacker: [10, 1, 50, 199.8], 'police officer': [20, 1, 40, 90], 'government official': [30, 1, 70, 130], politician: [40, 1, 60, 119.9], 'pornography network': [40, 1, 80.5, 149.8], 'campus network': [50, 1, 60, 180], 'health service': [50, 1, 80.1, 150], 'games developer': [60, 2, 60.1, 149], 'rival corporation': [60, 2, 80.1, 250], 'police department': [70, 3, 100.3, 250], 'criminal syndicate': [70, 3, 100.3, 348.5], government: [80, 3, 150.2, 499.4], 'internet service provider': [80, 3, 175, 294.9], 'armed forces': [90, 9, 400, 749.8], 'intelligence agency': [90, 9, 402.6, 997.6] };
+// The section holding the target's name: everything around it up to, but not including, the letters and the button.
+function crackBox(row, te) {
+  let b = te;
+  while (b.parentElement && b.parentElement !== row && !b.parentElement.querySelector('[class*="charSlot"], button, [class*="commitButton"]')) b = b.parentElement;
+  return b;
+}
 function adviseCracking(root) {
   const sk = crimeSkill(), cards = [];
   for (const row of rowsIn(root)) {
@@ -23950,7 +23960,7 @@ function adviseCracking(root) {
   const best = cards.filter((c) => !c.locked).sort((a, b) => b.ppn - a.ppn)[0];
   for (const c of cards) {
     const k = c.ppn >= 1000 ? (c.ppn / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : Math.round(c.ppn);
-    tagRow(c.row, 'tcd-cr', c.locked ? { c: 'r', text: 'Needs skill ' + c.need } : { c: c === best ? 'g' : 'n', text: (c === best ? '★ ' : '') + '~$' + k + '/N · ' + c.nerve + 'N max' }, c.te.parentElement);
+    tagRow(c.row, 'tcd-cr', c.locked ? { c: 'r', text: 'Needs skill ' + c.need, short: 'Skill ' + c.need } : { short: (c === best ? '★ ' : '') + '$' + k + '/N', c: c === best ? 'g' : 'n', text: (c === best ? '★ ' : '') + '~$' + k + '/N · ' + c.nerve + 'N max' }, c.te.parentElement === c.row ? c.te : c.te.parentElement, crackBox(c.row, c.te));
   }
 }
 
@@ -23981,7 +23991,7 @@ button[data-tcd-risk="unsafe"]{box-shadow:inset 0 0 0 2px #f59f00!important}butt
 button[data-tcd-risk="dangerous"]{box-shadow:inset 0 0 0 2px #f03e3e!important}
 .tcd-opts{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;margin-bottom:8px}.tcd-opt{display:flex;align-items:center;gap:8px;margin:4px 0}.tcd-opt select{margin-left:auto}
 .tcd-fg{margin:8px 0}.tcd-fg summary{cursor:pointer;font-weight:700}.tcd-fg table{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:6px;font-size:11px}.tcd-fg th:first-child,.tcd-fg td:first-child{width:28%}.tcd-fg tr.tcd-n td{border-top:0 !important;padding-top:0 !important}.tcd-fg th{font-weight:400;opacity:.7;text-align:left;padding:2px 4px;font-size:10px}.tcd-fg td{padding:3px 4px;border-top:1px solid #8883;vertical-align:middle}.tcd-fg small{opacity:.7}.tcd-b{position:relative}.tcd-b i{display:block;height:6px;border-radius:3px;min-width:2px}.tcd-b u{text-decoration:none;font-size:10px;opacity:.8}
-.tcd-wait{visibility:hidden}.tcd-rel{position:relative}.tcd-pick{outline:2px solid var(--tucc-good,#4ade80) !important;outline-offset:1px;border-radius:4px}.tcd-pick.tcd-dim{outline-color:var(--tucc-dim,#a1a1aa) !important}.tcd-tag{position:absolute;left:3px;bottom:3px;z-index:2;pointer-events:none;padding:2px 7px;border-radius:var(--tucc-r2,8px);font:600 10px/13px var(--tucc-font,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif);color:var(--tucc-text,#f4f4f5);background:var(--tucc-s1,#18181b);border:1px solid var(--tucc-line,#3a3a42);border-left:3px solid var(--tucc-dim,#a1a1aa);white-space:nowrap;max-width:104px;box-shadow:0 2px 6px #0006}.tcd-tag[data-c=g]{border-left-color:var(--tucc-good,#4ade80);color:var(--tucc-good,#4ade80)}.tcd-tag[data-c=a]{border-left-color:var(--tucc-warn,#fbbf24);color:var(--tucc-warn,#fbbf24)}.tcd-tag[data-c=r]{border-left-color:var(--tucc-bad,#fda4af);color:var(--tucc-bad,#fda4af)}.tcd-tag[data-c=n]{color:var(--tucc-muted,#c9c9d1)}.tcd-tag b{display:block;font-weight:500;white-space:normal;color:var(--tucc-text,#f4f4f5)}.tcd-hu{left:auto;right:3px;top:3px;bottom:auto}.tcd-tag.tcd-side{left:auto;bottom:auto;right:8px;top:50%;transform:translateY(-50%);text-align:right;border-left-width:1px;border-right:3px solid var(--tucc-dim,#a1a1aa)}.tcd-side[data-c=g]{border-left-color:var(--tucc-line,#3a3a42);border-right-color:var(--tucc-good,#4ade80)}.tcd-side[data-c=a]{border-left-color:var(--tucc-line,#3a3a42);border-right-color:var(--tucc-warn,#fbbf24)}.tcd-side[data-c=r]{border-left-color:var(--tucc-line,#3a3a42);border-right-color:var(--tucc-bad,#fda4af)}.tcd-side b{white-space:normal}.tcd-side{line-height:12px}
+.tcd-wait{visibility:hidden}.tcd-rel{position:relative}.tcd-pick{outline:2px solid var(--tucc-good,#4ade80) !important;outline-offset:1px;border-radius:4px}.tcd-pick.tcd-dim{outline-color:var(--tucc-dim,#a1a1aa) !important}.tcd-tag{position:absolute;left:3px;bottom:3px;z-index:2;pointer-events:none;padding:2px 7px;border-radius:var(--tucc-r2,8px);font:600 10px/13px var(--tucc-font,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif);color:var(--tucc-text,#f4f4f5);background:var(--tucc-s1,#18181b);border:1px solid var(--tucc-line,#3a3a42);border-left:3px solid var(--tucc-dim,#a1a1aa);white-space:nowrap;max-width:104px;box-shadow:0 2px 6px #0006}.tcd-tag[data-c=g]{border-left-color:var(--tucc-good,#4ade80);color:var(--tucc-good,#4ade80)}.tcd-tag[data-c=a]{border-left-color:var(--tucc-warn,#fbbf24);color:var(--tucc-warn,#fbbf24)}.tcd-tag[data-c=r]{border-left-color:var(--tucc-bad,#fda4af);color:var(--tucc-bad,#fda4af)}.tcd-tag[data-c=n]{color:var(--tucc-muted,#c9c9d1)}.tcd-tag b{display:block;font-weight:500;white-space:normal;color:var(--tucc-text,#f4f4f5)}.tcd-hu{left:auto;right:3px;top:3px;bottom:auto}.tcd-tag.tcd-side{left:auto;bottom:auto;right:8px;top:50%;transform:translateY(-50%);text-align:right;border-left-width:1px;border-right:3px solid var(--tucc-dim,#a1a1aa)}.tcd-side[data-c=g]{border-left-color:var(--tucc-line,#3a3a42);border-right-color:var(--tucc-good,#4ade80)}.tcd-side[data-c=a]{border-left-color:var(--tucc-line,#3a3a42);border-right-color:var(--tucc-warn,#fbbf24)}.tcd-side[data-c=r]{border-left-color:var(--tucc-line,#3a3a42);border-right-color:var(--tucc-bad,#fda4af)}.tcd-side b{white-space:normal}.tcd-side{line-height:12px}.tcd-cr.tcd-side{white-space:normal}.tcd-tag.tcd-side.tcd-low{top:auto;bottom:0;transform:none;padding:0 5px;white-space:nowrap;font-size:9px;line-height:11px}
 .tcd-life{display:inline-block;margin-left:6px;padding:0 6px;border-radius:var(--tucc-r2,8px);font:600 10px/15px var(--tucc-font,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif);color:var(--tucc-good,#4ade80);background:var(--tucc-s1,#18181b);border:1px solid var(--tucc-line,#3a3a42)}
 .tcd-life[data-c="a"]{color:var(--tucc-warn,#fbbf24)}.tcd-life[data-c="r"]{color:var(--tucc-bad,#fda4af)}
 [data-tcd-open="1"]{box-shadow:inset 3px 0 0 #37b24d}

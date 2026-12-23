@@ -1,8 +1,8 @@
 # TUCC compliance record
 
-First full check: v0.10.7-tablet (2 November 2026). Last updated: **v0.17.0-tablet (22 December 2026)**.
+First full check: v0.10.7-tablet (2 November 2026). Last updated: **v0.17.1-tablet (23 December 2026)**.
 
-## Current status: v0.17.0
+## Current status: v0.17.1
 
 | Check (tested on 10 mock Torn pages, 5 simulated minutes each, every module on) | Result |
 |---|---|
