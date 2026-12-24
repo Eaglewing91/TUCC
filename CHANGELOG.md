@@ -2,6 +2,14 @@
 
 All dates are 2026. Versions before 0.14.4 were private test builds.
 
+## 0.17.2-tablet · 24 December
+
+**Crime Desk 1.0.5: Scamming**
+- Best responses are worked out about 15 times faster, so the page no longer stutters. The advice is the same.
+- Time left on scraping and phishing.
+- Time since you last sent each spam, green from 1 to 3 days.
+- A warning when you're low on cash for scraping or phishing.
+
 ## 0.17.1-tablet · 23 December
 
 **Crime Desk 1.0.4**

@@ -1,8 +1,8 @@
 # TUCC compliance record
 
-First full check: v0.10.7-tablet (2 November 2026). Last updated: **v0.17.1-tablet (23 December 2026)**.
+First full check: v0.10.7-tablet (2 November 2026). Last updated: **v0.17.2-tablet (24 December 2026)**.
 
-## Current status: v0.17.1
+## Current status: v0.17.2
 
 | Check (tested on 10 mock Torn pages, 5 simulated minutes each, every module on) | Result |
 |---|---|
@@ -122,7 +122,7 @@ Two passes: a scan of every network call, scripted click, navigation and timer i
 |---|---|
 | What it does | Colours, labels and a header badge on the Crimes page you are viewing. It never clicks, never commits a crime, never picks an option for you. |
 | Crime data | Reads a copy of the crime data Torn's own page already loads (`page.php?sid=crimesData`) while you view it, for morale and burglary target expiry. Torn's page gets the reply untouched. No request of its own (tested: 0 torn.com requests). |
-| Scamming | Reads the scam data Torn's page loads while you view Scamming (each target's bar, cursor, rounds and mark) and works out the best response with Crime Morale's solver (tobytorn, MIT). It only outlines a button and adds a tag; it never presses a response, and hovering does nothing. Quick-respond scripts that act on hover or send on click were left out on purpose. |
+| Scamming | Reads the scam data Torn's page loads while you view Scamming (each target's bar, cursor, rounds and mark) and works out the best response with Crime Morale's solver (tobytorn, MIT). From the same data it shows time left on scraping and phishing, time since each spam, and a low-cash warning. It only outlines a button and adds tags; it never presses a response, and hovering does nothing. Quick-respond scripts that act on hover or send on click were left out on purpose. |
 | Arson profit per nerve | (average payout - market value of what the recipe uses up) / nerve. Payouts are built in; item values come from `torn/items` (Public key, shared engine, once a day). |
 | Arson recipes | Built into the script (data from Torn Arsonist's Ledger, MIT). TUCC does not contact that script's site or any other outside site for them. |
 | Arson and Hustling | Read only from the page you are viewing (job rows, fire meter, audience bars) and the crime data Torn's page loads. Tags only; they never place, stoke, bet or click. |

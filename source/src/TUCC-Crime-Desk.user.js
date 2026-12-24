@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Crime Desk
 // @namespace    eaglewing.torn.tucc.crimedesk
-// @version      1.0.4
+// @version      1.0.5
 // @description  Crimes 2.0 helpers on the crime pages: crime morale, pickpocketing mark colours and a moved-row guard, disposal method colours, burglary target expiry, shoplifting security, arson job difficulty and fire warnings, hustling win or lose calls, scamming best-response hints, and guide links. Highlights and advice only: never commits crimes for you.
 // @author       Eaglewing [571041]
 // @match        https://www.torn.com/page.php?sid=crimes*
@@ -34,7 +34,8 @@
  * - Burglary, Disposal needs, Shoplifting, Forgery, Graffiti, Card Skimming and Bootlegging rules: the Crimes 2.0
  *   In-Depth Guide series on the Torn forums (as collected in Torn Crimes 2.0 Assistant by mat-mcc-uk).
  * - Hustling bet calls: the Hustling guides on the Torn forums.
- * - Scamming solver: Crime Morale by tobytorn (MIT), used as written.
+ * - Scamming solver, farm and spam timers: Crime Morale by tobytorn (MIT). Building the solver's tables once
+ *   (much faster, same answers): idea from Crime Enhanced - Scamming by Pint-Shot-Riot (MIT).
  * - All reworked here for TUCC; see TUCC's Credits tab.
  */
 if (typeof tucc === 'undefined' || !tucc) return;
@@ -817,7 +818,7 @@ function markHustling(root) {
 
 /* ---------------- scamming ----------------
  * The solver and its store below are from Crime Morale by tobytorn (MIT, v1.4.15), unchanged apart from
- * storage calls. It reads the scam data Torn's page loads (each target's 50-cell bar, cursor, rounds,
+ * storage calls and building the lookup tables once per solver instead of on every read. It reads the scam data Torn's page loads (each target's 50-cell bar, cursor, rounds,
  * suspicion and mark) and works out the best response several moves ahead. TUCC only shows the answer:
  * an outline on the response to press and a short tag. It never presses anything. */
 class ScammingSolver {
@@ -928,6 +929,7 @@ class ScammingSolver {
    */
   constructor(algo, bar, targetLevel, round, suspicion, mark) {
     this.algo = algo;
+    for (const k of ['BASE_ACTION_COST', 'FAILURE_COST_MAP', 'CONCERN_SUCCESS_RATE_MAP', 'CELL_VALUE_MAP', 'SAFE_CELL_SET', 'DISPLACEMENT', 'MERIT_MASK_MAP', 'MERIT_REQUIREMENT_MASK']) Object.defineProperty(this, k, { value: this[k] });
     this.bar = bar;
     this.targetLevel = targetLevel;
     this.failureCost = this.FAILURE_COST_MAP[this.targetLevel];
@@ -1407,9 +1409,41 @@ function scamReset() {   // strategy changed: re-plan every target with the new 
   for (const t of Object.values(st.data.targets)) { t.algos = null; t.solution = null; st.solvers[t.id] = null; try { st._solve(t); } catch (e) { /* skip */ } }
   st._save();
 }
+const shortTime = (sec) => { const h = Math.floor(sec / 3600); return sec <= 0 ? 'Done' : h >= 72 ? Math.floor(h / 24) + 'd' : h > 0 ? h + 'h' : Math.floor(sec / 60) + 'm'; };
+function scBadge(el, cls, text, c) {
+  let b = el.querySelector('.' + cls);
+  if (!text) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('span'); b.className = 'tcd-life ' + cls; el.appendChild(b); }
+  if (b.textContent !== text) b.textContent = text;
+  if (b.dataset.c !== c) b.dataset.c = c;
+}
+// Time left on scraping and phishing, time since each spam was last sent, and a warning when cash is under $10,000.
+function markScamTimers(root, now) {
+  const st = scStore;
+  for (const el of root.querySelectorAll('[class*="scraperPhisher___"]')) {
+    const label = (el.getAttribute('aria-label') || '').toLowerCase(), f = Object.entries(st.data.farms).find(([type]) => label.includes(type.toLowerCase()));
+    const left = f ? f[1].expire - now : null;
+    scBadge(el, 'tcd-farm', left == null ? '' : shortTime(left), left > 0 ? 'n' : 'g');
+  }
+  for (const el of root.querySelectorAll('[class*="optionWithLevelRequirement___"]')) {
+    if (!el.closest('.dropdownList, [class*="dropdownList"]')) continue;
+    const label = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').toLowerCase();
+    const s = Object.entries(st.data.spams).find(([id]) => st.SPAM_ID_MAP[id] && label.includes(st.SPAM_ID_MAP[id]));
+    const v = s && s[1], ago = v && v.since && !v.depreciation ? now - v.since : null, h = ago / 3600;
+    // Colours follow Crime Morale: green from 1 to 3 days after the last one; "+" means it may have been longer.
+    scBadge(el, 'tcd-spam', ago == null ? '' : h >= 192 ? '7d+' : shortTime(Math.max(60, ago)) + (v.accurate ? '' : '+'), h >= 72 ? 'n' : h >= 24 ? 'g' : h >= 12 ? 'a' : 'r');
+    el.classList.toggle('tcd-spamrow', ago != null);
+  }
+  for (const row of rowsIn(root)) {
+    if (!row.querySelector('[class*="emailAddresses___"]')) continue;
+    const b = row.querySelector('[class*="commitButtonSection___"] button'), low = typeof st.cash === 'number' && st.cash < 10000;
+    if (b && (b.dataset.tcdLow === '1') !== low) { if (low) b.dataset.tcdLow = '1'; else delete b.dataset.tcdLow; }
+  }
+}
 function markScamming(root) {
   if (!scStore) return;
   const now = Math.floor(Date.now() / 1000);
+  markScamTimers(root, now);
   for (const row of rowsIn(root)) {
     const em = row.querySelector('[class*="email___"]');
     const email = em ? em.textContent.trim() : '';
@@ -1595,6 +1629,9 @@ button[data-tcd-risk="dangerous"]{box-shadow:inset 0 0 0 2px #f03e3e!important}
 .tcd-wait{visibility:hidden}.tcd-rel{position:relative}.tcd-pick{outline:2px solid var(--tucc-good,#4ade80) !important;outline-offset:1px;border-radius:4px}.tcd-pick.tcd-dim{outline-color:var(--tucc-dim,#a1a1aa) !important}.tcd-tag{position:absolute;left:3px;bottom:3px;z-index:2;pointer-events:none;padding:2px 7px;border-radius:var(--tucc-r2,8px);font:600 10px/13px var(--tucc-font,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif);color:var(--tucc-text,#f4f4f5);background:var(--tucc-s1,#18181b);border:1px solid var(--tucc-line,#3a3a42);border-left:3px solid var(--tucc-dim,#a1a1aa);white-space:nowrap;max-width:104px;box-shadow:0 2px 6px #0006}.tcd-tag[data-c=g]{border-left-color:var(--tucc-good,#4ade80);color:var(--tucc-good,#4ade80)}.tcd-tag[data-c=a]{border-left-color:var(--tucc-warn,#fbbf24);color:var(--tucc-warn,#fbbf24)}.tcd-tag[data-c=r]{border-left-color:var(--tucc-bad,#fda4af);color:var(--tucc-bad,#fda4af)}.tcd-tag[data-c=n]{color:var(--tucc-muted,#c9c9d1)}.tcd-tag b{display:block;font-weight:500;white-space:normal;color:var(--tucc-text,#f4f4f5)}.tcd-hu{left:auto;right:3px;top:3px;bottom:auto}.tcd-tag.tcd-side{left:auto;bottom:auto;right:8px;top:50%;transform:translateY(-50%);text-align:right;border-left-width:1px;border-right:3px solid var(--tucc-dim,#a1a1aa)}.tcd-side[data-c=g]{border-left-color:var(--tucc-line,#3a3a42);border-right-color:var(--tucc-good,#4ade80)}.tcd-side[data-c=a]{border-left-color:var(--tucc-line,#3a3a42);border-right-color:var(--tucc-warn,#fbbf24)}.tcd-side[data-c=r]{border-left-color:var(--tucc-line,#3a3a42);border-right-color:var(--tucc-bad,#fda4af)}.tcd-side b{white-space:normal}.tcd-side{line-height:12px}.tcd-cr.tcd-side{white-space:normal}.tcd-tag.tcd-side.tcd-low{top:auto;bottom:0;transform:none;padding:0 5px;white-space:nowrap;font-size:9px;line-height:11px}
 .tcd-life{display:inline-block;margin-left:6px;padding:0 6px;border-radius:var(--tucc-r2,8px);font:600 10px/15px var(--tucc-font,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif);color:var(--tucc-good,#4ade80);background:var(--tucc-s1,#18181b);border:1px solid var(--tucc-line,#3a3a42)}
 .tcd-life[data-c="a"]{color:var(--tucc-warn,#fbbf24)}.tcd-life[data-c="r"]{color:var(--tucc-bad,#fda4af)}
+.tcd-life[data-c="n"]{color:var(--tucc-muted,#c9c9d1)}.tcd-farm{display:block;width:max-content;margin:2px auto 0}.tcd-spam{position:absolute;right:4px;top:50%;transform:translateY(-50%)}
+.tcd-spamrow{position:relative}.tcd-spamrow [class*="levelLabel___"],.tcd-spamrow [class*="separator___"]{display:none}
+button[data-tcd-low]{position:relative}button[data-tcd-low]::after{content:"Low cash";position:absolute;left:0;width:100%;top:calc(100% - 4px);font:600 11px/1 var(--tucc-font,system-ui,sans-serif);color:var(--tucc-bad-strong,#e03131);text-align:center}
 [data-tcd-open="1"]{box-shadow:inset 3px 0 0 #37b24d}
 `);
 
@@ -1622,6 +1659,8 @@ function clearMarks() {
   document.querySelectorAll('[data-tcd-pp],[data-tcd-best],[data-tcd-risk],[data-tcd-open]').forEach((e) => { delete e.dataset.tcdPp; delete e.dataset.tcdBest; delete e.dataset.tcdRisk; delete e.dataset.tcdOpen; });
   document.querySelectorAll('.tcd-guard').forEach((e) => e.classList.remove('tcd-guard'));
   document.querySelectorAll('.tcd-life, .tcd-tag').forEach((e) => e.remove());
+  document.querySelectorAll('.tcd-spamrow').forEach((e) => e.classList.remove('tcd-spamrow'));
+  document.querySelectorAll('[data-tcd-low]').forEach((e) => { delete e.dataset.tcdLow; });
   document.querySelectorAll('.tcd-rel').forEach((e) => e.classList.remove('tcd-rel'));
   document.querySelectorAll('.tcd-pick').forEach((e) => e.classList.remove('tcd-pick', 'tcd-dim'));
 }
